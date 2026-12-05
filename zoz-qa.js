@@ -74,7 +74,7 @@
   function addItem(K, it) {
     const pk = pkgList(it.pkg);
     it._pkgs = pk;
-    it._t = norm([it.q, it.a, it.topic, it.zoz, pk.map((p) => 'пакет ' + p).join(' ')].join(' '));
+    it._t = norm([it.q, it.q_orig || '', it.a, it.topic, it.zoz, pk.map((p) => 'пакет ' + p).join(' ')].join(' '));
     it._sq = stems([it.q, it.topic, pk.map((p) => 'пакет ' + p).join(' ')].join(' '));
     it._sqs = new Set(it._sq); it._sas = new Set(stems(it.a));
     K.items.push(it); K.byKey.set(it.key, it);
@@ -298,6 +298,9 @@ label.f textarea { min-height: 140px; resize: vertical; border-radius: 18px; lin
 .card { background: var(--card); padding: 18px 20px; margin-bottom: 12px; }
 .mg { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 10px; }
 .foot { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding: 14px 0 26px; }
+.orig { margin: 6px 0 12px; font-size: 14px; } .orig summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.orig p { margin: 6px 0 2px; padding: 8px 12px; background: var(--bg); border-left: 3px solid var(--line); font-style: italic; line-height: 1.5; white-space: pre-line; }
+.orig small { display: block; color: var(--muted); font-size: 12px; }
 .expl { margin: 12px 0 0; padding: 12px 14px; background: var(--bg); border-left: 3px solid var(--site); font-size: 14.5px; }
 .expl b { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--site); }
 .expl p { margin: 6px 0 0; line-height: 1.55; } .expl ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -376,7 +379,7 @@ label.f textarea { min-height: 140px; resize: vertical; border-radius: 18px; lin
         <div class="meta"><span class="badge ${s.cls}">${s.label}</span>
           ${ch ? `<span class="badge ${ch.role === 'old' ? 'old' : ''}">${ch.role === 'old' ? 'Застаріла' : 'Позиція змінилась'}</span>` : ''}
           <span>${where}</span>${it.zoz ? `<span class="zoz">${hl(it.zoz, qs)}</span>` : ''}<span>${esc(it.topic)}${pk}</span></div>
-        <p class="q">${hl(it.q, qs)}</p>${ans}${explain(it.explain)}
+        <p class="q">${hl(it.q, qs)}</p>${compact ? '' : orig(it, qs)}${ans}${explain(it.explain)}
         ${ch && ch.role === 'old' ? `<div class="chg"><b>Відповідь змінилась.</b> ${esc(ch.c.what)} <button type="button" class="link" data-go="${esc(ch.c.to)}">Актуальна відповідь →</button></div>` : ''}
         ${ch && ch.role === 'new' ? `<div class="chg fresh"><b>Актуальна відповідь.</b> Раніше звучало інакше: ${esc(ch.c.what)}</div>` : ''}
         ${compact ? '' : `<div class="acts">${it.a ? `<button type="button" class="link" data-copy="${esc(it.key)}">Скопіювати відповідь</button>` : ''}
@@ -385,6 +388,15 @@ label.f textarea { min-height: 140px; resize: vertical; border-radius: 18px; lin
         ${rel.length ? `<details><summary>Схожі питання на інших зустрічах (${rel.length})</summary><ol>${rel.map((r) =>
           `<li><span>${r.n ? `№ ${r.n} · ${fmtDate(r.date)}` : 'сайт'} · ${STATUS[r.status].label}:</span> ${esc(r.a || 'відповіді немає')} <button type="button" class="link" data-go="${esc(r.key)}">відкрити</button></li>`).join('')}</ol></details>` : ''}
       </article>`;
+    }
+
+    function orig(it, qs) {
+      if (!it.q_orig) return '';
+      const how = it.q_src === 'voice'
+        ? 'Дослівно з автоматичних субтитрів Teams - можливі помилки розпізнавання мови.'
+        : 'Дослівно з чату зустрічі.';
+      const part = it.q_part ? ' Запис зводить однакові питання кількох закладів; наведено одне з повідомлень.' : '';
+      return `<details class="orig"><summary>Оригінал питання</summary><p>${hl(it.q_orig, qs)}</p><small>${how}${part} Імена людей прибрано.</small></details>`;
     }
 
     function explain(e) {
