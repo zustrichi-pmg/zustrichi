@@ -1,0 +1,258 @@
+/* Сторінка співробітників (staff.html). Доповнює css/site.css: змінні кольорів, кнопки,
+ * вкладки й позначки беруться звідти, тут - лише те, чого на відкритому сайті немає.
+ */
+
+/* ---------- Шапка ---------- */
+
+.staff-header {
+  padding: 22px 0;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.staff-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.staff-header h1 {
+  margin: 6px 0 0;
+  font-weight: 400;
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.staff-user {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.staff-user .link-button {
+  color: inherit;
+}
+
+.demo-bar {
+  padding: 8px 14px;
+  background: #fff1cf;
+  color: #6b4500;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- Форми ---------- */
+
+.panel {
+  padding: 24px;
+  background: var(--card);
+}
+
+.login-form {
+  max-width: 420px;
+  margin: 24px auto;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.field > span {
+  color: var(--muted);
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  color: inherit;
+}
+
+.field textarea {
+  min-height: 120px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled {
+  opacity: 0.6;
+}
+
+.checkbox {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.button.is-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.message {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.message.is-error {
+  color: #a3263f;
+}
+
+.message.is-ok {
+  color: var(--ok);
+}
+
+/* Форма в один рядок: поля поруч, кнопка в кінці */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin: 12px 0 32px;
+}
+
+.inline-form .field {
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+
+.inline-form .message {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* ---------- Панель над переліком питань ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  margin: 14px 0;
+}
+
+.toolbar-select {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.toolbar-select select {
+  padding: 6px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+/* ---------- Картка питання ---------- */
+
+.question {
+  margin-bottom: 14px;
+  padding: 20px 22px;
+  border-left: 4px solid var(--brand-2);
+  background: var(--card);
+}
+
+.question.is-done {
+  border-left-color: var(--ok);
+}
+
+.badge.is-new {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.badge.is-work {
+  background: #fff1cf;
+  color: #6b4500;
+}
+
+.badge.is-rejected {
+  background: var(--pill);
+  color: var(--ink);
+}
+
+/* Дві колонки: ліворуч проєкт відповіді, праворуч опублікована відповідь */
+.question-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.question-reassign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.question-reassign select {
+  padding: 6px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+/* ---------- Таблиці довідників ---------- */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+.table th,
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+
+.table th {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+@media (max-width: 980px) {
+  .question-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Питання закладів - сторінка співробітників</title>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/staff.css">
+</head>
+<body>
+
+  <!-- Позначка пілота поверх сторінки. Після затвердження проєкту цей блок видалити. -->
+  <div class="watermark" aria-hidden="true"></div>
+
+  <div class="demo-bar" id="demo-bar" hidden>
+    Демонстрація: дані вигадані, нічого не зберігається. Вхід - пошта admin, head або expert і будь-який пароль.
+  </div>
+
+  <header class="staff-header">
+    <div class="wrap staff-header-row">
+      <div>
+        <div class="hero-overline">Контрактування на 2027 рік · для співробітників</div>
+        <h1>Питання закладів</h1>
+      </div>
+      <div class="staff-user" id="staff-user" hidden>
+        <span id="staff-user-name"></span>
+        <button type="button" class="link-button" id="sign-out">Вийти</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- Вхід -->
+    <section id="login" hidden>
+      <form class="panel login-form" id="login-form">
+        <h2>Вхід</h2>
+        <label class="field">
+          <span>Електронна пошта</span>
+          <input id="login-email" type="text" autocomplete="username" required>
+        </label>
+        <label class="field">
+          <span>Пароль</span>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="button is-primary">Увійти</button>
+        <p class="message" id="login-message" role="status"></p>
+        <p class="hint">Обліковий запис створює адміністратор сайту.</p>
+      </form>
+    </section>
+
+    <!-- Увійшов, але ролі ще не призначено -->
+    <section id="no-role" hidden>
+      <div class="panel">
+        <h2>Доступ ще не надано</h2>
+        <p>Ви ввійшли, але адміністратор ще не призначив вам підрозділ і роль.</p>
+      </div>
+    </section>
+
+    <!-- Робоча частина -->
+    <section id="workspace" hidden>
+      <nav class="tabs" id="tabs">
+        <button type="button" data-tab="questions" class="is-active">Питання</button>
+        <button type="button" data-tab="routing" data-admin-only hidden>Напрями</button>
+        <button type="button" data-tab="staff" data-admin-only hidden>Співробітники</button>
+      </nav>
+
+      <!-- Питання свого підрозділу (адміністратор бачить усі) -->
+      <div id="tab-questions">
+        <div class="toolbar">
+          <div class="chips" id="question-filter"></div>
+          <label class="toolbar-select" id="unit-filter-box" hidden>
+            Підрозділ
+            <select id="unit-filter"></select>
+          </label>
+          <button type="button" class="link-button" id="refresh-questions">↻ Оновити</button>
+        </div>
+        <div id="question-list"></div>
+      </div>
+
+      <!-- Довідник: підрозділи й правила розподілу питань -->
+      <div id="tab-routing" hidden>
+        <h2>Підрозділи</h2>
+        <p class="hint">
+          Питання закладу потрапляє до підрозділу за правилом нижче. Якщо правила немає -
+          до підрозділу «за замовчуванням».
+        </p>
+        <div id="unit-list"></div>
+        <form class="panel inline-form" id="unit-form">
+          <label class="field">
+            <span>Новий підрозділ</span>
+            <input id="unit-name" maxlength="200" required>
+          </label>
+          <button type="submit" class="button is-primary">Додати</button>
+          <p class="message" id="unit-message" role="status"></p>
+        </form>
+
+        <h2>Правила розподілу</h2>
+        <p class="hint">Найточніше правило перемагає: «пакет + тема», потім «лише пакет», потім «лише тема».</p>
+        <div id="rule-list"></div>
+        <form class="panel inline-form" id="rule-form">
+          <label class="field">
+            <span>Пакет</span>
+            <input id="rule-package" maxlength="40" placeholder="наприклад, 3">
+          </label>
+          <label class="field">
+            <span>Тема</span>
+            <select id="rule-topic"><option value="">будь-яка</option></select>
+          </label>
+          <label class="field">
+            <span>Підрозділ</span>
+            <select id="rule-unit" required></select>
+          </label>
+          <button type="submit" class="button is-primary">Додати правило</button>
+          <p class="message" id="rule-message" role="status"></p>
+        </form>
+      </div>
+
+      <!-- Співробітники -->
+      <div id="tab-staff" hidden>
+        <h2>Співробітники</h2>
+        <p class="hint">
+          Спершу створіть людині обліковий запис у Supabase (Authentication → Users → Add user),
+          потім призначте тут підрозділ і роль.
+        </p>
+        <div id="staff-list"></div>
+        <form class="panel inline-form" id="staff-form">
+          <label class="field">
+            <span>Пошта облікового запису</span>
+            <input id="staff-email" type="text" required>
+          </label>
+          <label class="field">
+            <span>Прізвище та ім'я</span>
+            <input id="staff-name" maxlength="150" required>
+          </label>
+          <label class="field">
+            <span>Підрозділ</span>
+            <select id="staff-unit"></select>
+          </label>
+          <label class="field">
+            <span>Роль</span>
+            <select id="staff-role">
+              <option value="expert">експерт - готує проєкт відповіді</option>
+              <option value="publisher">керівник підрозділу - публікує</option>
+              <option value="admin">адміністратор</option>
+            </select>
+          </label>
+          <button type="submit" class="button is-primary">Призначити</button>
+          <p class="message" id="staff-message" role="status"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Модулі пошуку: потрібні, щоб показати співробітникові схожі відповіді із зустрічей -->
+  <script src="vendor/pmg-search-norm.js"></script>
+  <script src="vendor/pmg-code-search.js"></script>
+  <script type="module" src="js/staff/app.js"></script>
+</body>
+</html>
