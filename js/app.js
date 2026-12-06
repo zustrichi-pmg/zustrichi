@@ -1,0 +1,363 @@
+/**
+ * Сторінка сайту: пошук, фільтри, вкладки «Відповіді» й «Зустрічі».
+ *
+ * Як це працює:
+ *   - усе, що вибрала людина, лежить в одному об'єкті state;
+ *   - кожна дія змінює state і викликає render…() - сторінка перемальовується з нього;
+ *   - розмітка сторінки - в index.html, тут лише заповнення блоків за їхніми id.
+ *
+ * Посилання на відповідь: …/#i-4-23 (зустріч 4, питання 23); на пошук: …/#q=підрядники.
+ */
+import { answerCard } from './card.js';
+import { loadSiteData } from './data.js';
+import { createRanker, findAnswers } from './search.js';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js';
+
+const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
+const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
+const PACKAGES_SHOWN = 16;
+const SEARCH_DELAY_MS = 150;   // пауза після останньої літери, перш ніж шукати
+
+const element = (id) => document.getElementById(id);
+
+const state = {
+  tab: 'answers',        // 'answers' | 'meetings'
+  query: '',
+  package: '',
+  topic: '',
+  meeting: '',           // номер зустрічі рядком; '' - усі
+  limit: PAGE_SIZE,
+  expanded: new Set(),   // які переліки фільтрів розгорнуто ('topic', 'package')
+  shownMeeting: null,    // зустріч, відкрита на вкладці «Зустрічі»
+};
+
+let site;     // дані сайту (data.js)
+let ranker;   // оцінювач схожості питань (search.js)
+
+/* ---------- Підрахунки для фільтрів ---------- */
+
+/** Скільки відповідей припадає на кожне значення: [[значення, кількість], …]. */
+function countBy(valuesOf) {
+  const counts = new Map();
+  for (const answer of site.answers) {
+    for (const value of valuesOf(answer)) {
+      counts.set(value, (counts.get(value) || 0) + 1);
+    }
+  }
+  return [...counts];
+}
+
+const topicCounts = () => countBy((answer) => [answer.topic]).sort((a, b) => b[1] - a[1]);
+const packageCounts = () => countBy((answer) => answer.packages).sort((a, b) => comparePackages(a[0], b[0]));
+const meetingCounts = () => countBy((answer) => [answer.meeting]).sort((a, b) => a[0] - b[0]);
+
+/* ---------- Вкладка «Відповіді» ---------- */
+
+function matchesFilters(answer) {
+  if (state.package && !answer.packages.includes(state.package)) return false;
+  if (state.topic && answer.topic !== state.topic) return false;
+  if (state.meeting && String(answer.meeting) !== state.meeting) return false;
+  return true;
+}
+
+/** Схожі питання з інших зустрічей - для згорнутого блоку внизу картки. */
+const relatedCache = new Map();
+function relatedTo(answer) {
+  if (!relatedCache.has(answer.key)) {
+    const related = ranker
+      .similar([...answer.questionStems], {
+        questionOnly: true,
+        minScore: 0.5,
+        limit: 4,
+        skip: (other) => other.meeting === answer.meeting,
+      })
+      .map((result) => result.answer)
+      .sort((a, b) => a.order - b.order);
+    relatedCache.set(answer.key, related);
+  }
+  return relatedCache.get(answer.key);
+}
+
+/**
+ * Малює ряд кнопок-фільтрів.
+ * @param {string} containerId
+ * @param {string} stateKey   поле state, яке перемикає фільтр
+ * @param {Array}  options    [[значення, підпис, кількість], …]
+ * @param {number} visible    скільки кнопок показати до «ще N» (0 - усі)
+ */
+function renderChips(containerId, stateKey, options, visible = 0) {
+  const isExpanded = state.expanded.has(stateKey);
+  const buttons = options.map(([value, label, count], index) => {
+    const isActive = state[stateKey] === String(value);
+    const isHidden = visible && !isExpanded && index >= visible && !isActive;
+    if (isHidden) return '';
+    return `<button type="button" class="chip ${isActive ? 'is-active' : ''}" data-value="${escapeHtml(value)}">
+              ${escapeHtml(label)}<small>${count}</small>
+            </button>`;
+  });
+  if (visible && options.length > visible) {
+    const label = isExpanded ? 'згорнути' : `ще ${options.length - visible}`;
+    buttons.push(`<button type="button" class="link-button" data-toggle>${label}</button>`);
+  }
+
+  const container = element(containerId);
+  container.innerHTML = buttons.join('');
+
+  container.querySelectorAll('[data-value]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const value = button.dataset.value;
+      state[stateKey] = state[stateKey] === value ? '' : value;   // повторний клік знімає фільтр
+      state.limit = PAGE_SIZE;
+      renderAnswers();
+    });
+  });
+  const toggle = container.querySelector('[data-toggle]');
+  if (toggle) {
+    toggle.addEventListener('click', () => {
+      if (isExpanded) state.expanded.delete(stateKey);
+      else state.expanded.add(stateKey);
+      renderAnswers();
+    });
+  }
+}
+
+function renderFilters() {
+  renderChips('filter-topic', 'topic', topicCounts().map(([topic, count]) => [topic, topic, count]), TOPICS_SHOWN);
+  renderChips('filter-meeting', 'meeting', meetingCounts().map(([number, count]) => {
+    const meeting = site.meetings.find((item) => item.n === number);
+    return [number, `№ ${number} · ${formatDate(meeting.date).slice(0, 5)}`, count];
+  }));
+  renderChips('filter-package', 'package', packageCounts().map(([name, count]) => [name, name, count]), PACKAGES_SHOWN);
+  element('search-package').value = state.package;
+}
+
+function renderAnswers() {
+  renderFilters();
+
+  let list = site.answers.filter(matchesFilters);
+  let note = '';
+  let stems = null;
+  const query = state.query.trim();
+  if (query) {
+    const result = findAnswers(list, query, ranker, state.package);
+    list = result.found;
+    note = result.note;
+    stems = result.stems;
+  }
+
+  const shown = list.slice(0, state.limit);
+  const hasMore = list.length > shown.length;
+
+  element('result-count').textContent = hasMore
+    ? `Знайдено ${list.length}, показано ${shown.length}`
+    : `Знайдено ${list.length}`;
+  element('result-note').textContent = note ? `· ${note}` : '';
+
+  const listElement = element('answer-list');
+  if (!shown.length) {
+    listElement.innerHTML = '<div class="empty">Нічого не знайдено. Спробуйте інші слова.</div>';
+    return;
+  }
+  listElement.innerHTML = shown.map((answer) => answerCard(answer, stems, relatedTo(answer))).join('')
+    + (hasMore ? '<button type="button" class="button" id="show-more">Показати ще</button>' : '');
+
+  const showMore = element('show-more');
+  if (showMore) {
+    showMore.addEventListener('click', () => {
+      state.limit += PAGE_SIZE;
+      renderAnswers();
+    });
+  }
+}
+
+/* ---------- Вкладка «Зустрічі» ---------- */
+
+function renderMeeting() {
+  const meetings = site.meetings;
+  const meeting = meetings.find((item) => item.n === state.shownMeeting) || meetings[meetings.length - 1];
+  state.shownMeeting = meeting.n;
+
+  const picker = element('meeting-picker');
+  picker.innerHTML = meetings.map((item) => `
+    <button type="button" data-meeting="${item.n}" class="${item === meeting ? 'is-active' : ''}">
+      № ${item.n} · ${formatDate(item.date)}
+    </button>`).join('');
+  picker.querySelectorAll('button').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.shownMeeting = Number(button.dataset.meeting);
+      renderMeeting();
+    });
+  });
+
+  element('meeting-info').innerHTML = `
+    <div><b>Формат</b>${escapeHtml(meeting.format)}</div>
+    <div><b>Далі</b>${escapeHtml(meeting.next)}</div>
+    <div><b>Запис і презентація</b>${escapeHtml(meeting.record)}</div>`;
+
+  const announcements = meeting.key_points.map((point) => `
+    <li><b>${escapeHtml(point.t)}.</b> ${escapeHtml(point.d)}</li>`);
+  element('meeting-announcements').innerHTML = `
+    <h3>Що оголосила НСЗУ ${formatDate(meeting.date)}</h3>
+    <ol>${announcements.join('')}</ol>
+    <p class="caveat">${escapeHtml(meeting.caveat)}.</p>`;
+
+  const answers = site.answers
+    .filter((answer) => answer.meeting === meeting.n)
+    .sort((a, b) => a.order - b.order);
+  element('meeting-questions-title').textContent = `Відповіді НСЗУ на зустрічі № ${meeting.n}: ${answers.length}`;
+  element('meeting-answers').innerHTML = answers
+    .map((answer) => answerCard(answer, null, relatedTo(answer)))
+    .join('');
+}
+
+/* ---------- Спільне ---------- */
+
+function renderStats() {
+  const facilities = new Set(site.answers.map((answer) => answer.facility).filter(Boolean));
+  const stats = [
+    [site.meetings.length, 'зустрічей НСЗУ із закладами'],
+    [site.answers.length, 'відповідей НСЗУ'],
+    [facilities.size, 'закладів поставили питання'],
+    [packageCounts().length, 'пакетів і напрямів у питаннях'],
+  ];
+  element('stats').innerHTML = stats
+    .map(([value, label]) => `<div><strong>${value}</strong><span>${label}</span></div>`)
+    .join('');
+}
+
+function showTab(tab) {
+  state.tab = tab;
+  element('tab-answers').hidden = tab !== 'answers';
+  element('tab-meetings').hidden = tab !== 'meetings';
+  element('tabs').querySelectorAll('button').forEach((button) => {
+    button.classList.toggle('is-active', button.dataset.tab === tab);
+  });
+  if (tab === 'answers') renderAnswers();
+  else renderMeeting();
+}
+
+function resetFilters() {
+  Object.assign(state, { query: '', package: '', topic: '', meeting: '', limit: PAGE_SIZE });
+  element('search-text').value = '';
+}
+
+/**
+ * Відкриває відповідь за ключем: скидає фільтри, прокручує до картки й підсвічує її.
+ * Якщо відповідь згодом уточнено, відкриває чинну.
+ */
+function openAnswer(requestedKey) {
+  const answer = site.byKey.get(site.resolveKey(requestedKey));
+  if (!answer) return;
+
+  resetFilters();
+  state.limit = Math.max(PAGE_SIZE, site.answers.indexOf(answer) + 10);   // щоб картка точно була на сторінці
+  showTab('answers');
+
+  const card = element('answer-list').querySelector(`[data-key="${CSS.escape(answer.key)}"]`);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('is-flash');
+    setTimeout(() => card.classList.remove('is-flash'), 2500);
+  }
+  history.replaceState(null, '', `#i-${answer.key}`);
+}
+
+/** Копіює текст у буфер і на мить міняє підпис кнопки. */
+async function copyWithFeedback(button, text) {
+  const label = button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'Скопійовано';
+  } catch (error) {
+    button.textContent = 'Не вдалося';
+  }
+  setTimeout(() => { button.textContent = label; }, 1400);
+}
+
+/** Один обробник на всі кнопки карток (data-open, data-copy, data-link). */
+function onCardButtonClick(event) {
+  const button = event.target.closest('[data-open], [data-copy], [data-link]');
+  if (!button) return;
+
+  if (button.dataset.open) {
+    openAnswer(button.dataset.open);
+  } else if (button.dataset.copy) {
+    copyWithFeedback(button, site.byKey.get(button.dataset.copy).answer);
+  } else {
+    const address = `${location.href.split('#')[0]}#i-${button.dataset.link}`;
+    copyWithFeedback(button, address);
+  }
+}
+
+function bindEvents() {
+  element('tabs').querySelectorAll('button').forEach((button) => {
+    button.addEventListener('click', () => showTab(button.dataset.tab));
+  });
+
+  // Пошук: шукаємо під час набору, але не на кожну літеру
+  let searchTimer = null;
+  const search = () => {
+    state.query = element('search-text').value;
+    state.limit = PAGE_SIZE;
+    showTab('answers');
+  };
+  element('search-text').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(search, SEARCH_DELAY_MS);
+  });
+  element('search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    search();
+  });
+  element('search-package').addEventListener('change', () => {
+    state.package = element('search-package').value;
+    state.limit = PAGE_SIZE;
+    showTab('answers');
+  });
+  document.querySelectorAll('[data-example]').forEach((button) => {
+    button.addEventListener('click', () => {
+      element('search-text').value = button.dataset.example;
+      search();
+    });
+  });
+
+  element('reset-filters').addEventListener('click', () => {
+    resetFilters();
+    renderAnswers();
+  });
+  document.addEventListener('click', onCardButtonClick);
+}
+
+/** Адреса сторінки може вести на відповідь (#i-4-23) або на пошук (#q=…). */
+function applyAddress() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (hash.startsWith('i-')) {
+    openAnswer(hash.slice(2));
+  } else if (hash.startsWith('q=')) {
+    state.query = hash.slice(2);
+    element('search-text').value = state.query;
+    renderAnswers();
+  }
+}
+
+async function start() {
+  try {
+    site = await loadSiteData();
+  } catch (error) {
+    element('answer-list').innerHTML = '<div class="empty">Не вдалося завантажити дані. Оновіть сторінку.</div>';
+    return;
+  }
+  ranker = createRanker(site.answers);
+
+  element('search-package').insertAdjacentHTML('beforeend', packageCounts()
+    .map(([name, count]) => `<option value="${escapeHtml(name)}">${escapeHtml(packageLabel(name))} (${count})</option>`)
+    .join(''));
+
+  renderStats();
+  bindEvents();
+  renderAnswers();
+  applyAddress();
+}
+
+start();

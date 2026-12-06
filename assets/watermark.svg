@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="330" viewBox="0 0 560 330">
+  <!-- Позначка пілота: напис повторюється плиткою по всій сторінці (css/site.css, .watermark).
+       Сірий колір читається і на світлому, і на темному тлі. -->
+  <text x="280" y="165" text-anchor="middle" transform="rotate(-24 280 165)"
+        font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="2" fill="#808a94">
+    ПІЛОТНИЙ ПРОЄКТ · НАРАЗІ НЕ ЗАТВЕРДЖЕНИЙ
+  </text>
+</svg>

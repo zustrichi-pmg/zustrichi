@@ -5,12 +5,90 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Зустрічі НСЗУ із закладами: питання й відповіді - контрактування 2027</title>
   <meta name="description" content="Питання закладів охорони здоров'я і відповіді НСЗУ на зустрічах щодо укладення договорів на 2027 рік.">
-  <meta name="color-scheme" content="light dark">
-  <style>html, body { margin: 0; background: #fff; } @media (prefers-color-scheme: dark) { html, body { background: #0f151b; } }</style>
+  <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-  <div data-zoz-qa data-mode="full" data-ask="off" data-look="plain"></div>
+
+  <!-- Позначка пілота поверх сторінки. Після затвердження проєкту цей блок видалити. -->
+  <div class="watermark" aria-hidden="true"></div>
+
+  <header class="hero">
+    <div class="hero-overline">Контрактування на 2027 рік</div>
+    <h1>Зустрічі із закладами: питання й відповіді</h1>
+    <p class="hero-lead">
+      Питання закладів охорони здоров'я на щоденних зустрічах НСЗУ щодо укладення договорів
+      на 2027 рік і відповіді НСЗУ. Пошук за словами, темою, пакетом і зустріччю.
+    </p>
+
+    <form class="search" id="search-form" role="search">
+      <input id="search-text" type="search" aria-label="Пошук"
+             placeholder="Пошук: підрядники, пакет 5 у трирічних, невролог…">
+      <select id="search-package" aria-label="Пакет">
+        <option value="">Усі пакети</option>
+      </select>
+      <button type="submit" aria-label="Шукати">⌕</button>
+    </form>
+
+    <div class="search-examples">
+      Наприклад:
+      <button type="button" data-example="підрядники">підрядники</button> ·
+      <button type="button" data-example="трирічний договір пакет 5">пакет 5 у трирічних</button> ·
+      <button type="button" data-example="невролог">невролог</button> ·
+      <button type="button" data-example="місце надання">нове місце надання</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="stats" id="stats"></div>
+
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="answers" class="is-active">Відповіді</button>
+      <button type="button" data-tab="meetings">Зустрічі</button>
+    </nav>
+
+    <!-- Вкладка «Відповіді»: фільтри ліворуч, картки праворуч -->
+    <section id="tab-answers">
+      <h2>Відповіді</h2>
+      <div class="answers-layout">
+        <aside class="filters">
+          <div><h4>Тема</h4><div class="chips" id="filter-topic"></div></div>
+          <div><h4>Зустріч</h4><div class="chips" id="filter-meeting"></div></div>
+          <div><h4>Пакет</h4><div class="chips" id="filter-package"></div></div>
+        </aside>
+        <div>
+          <div class="result-bar">
+            <span id="result-count"></span>
+            <span class="result-note" id="result-note"></span>
+            <button type="button" class="link-button" id="reset-filters">Скинути фільтри</button>
+          </div>
+          <div class="answer-list" id="answer-list">
+            <div class="empty">Завантаження…</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Вкладка «Зустрічі»: одна зустріч цілком -->
+    <section id="tab-meetings" hidden>
+      <h2>Зустрічі циклу</h2>
+      <div class="meeting-picker" id="meeting-picker"></div>
+      <div class="meeting-info" id="meeting-info"></div>
+      <div class="meeting-announcements" id="meeting-announcements"></div>
+      <h3 id="meeting-questions-title"></h3>
+      <div class="answer-list" id="meeting-answers"></div>
+    </section>
+
+    <p class="footer">
+      Відповіді зняті з транскрипту й чату зустрічей у Teams; дати звіряйте зі слайдами НСЗУ.
+      Офіційні умови - у Порядку ПМГ на 2027 рік та оголошенні про укладення договорів.
+    </p>
+  </main>
+
   <noscript>Для пошуку відповідей увімкніть JavaScript.</noscript>
-  <script src="zoz-qa.js?v=20261205b" defer></script>
+
+  <!-- Модулі пошуку (нормалізація тексту, основи слів): створюють PMG_SEARCH і PMG_FIND -->
+  <script src="vendor/pmg-search-norm.js"></script>
+  <script src="vendor/pmg-code-search.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
