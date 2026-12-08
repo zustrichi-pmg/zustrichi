@@ -11,7 +11,7 @@
  * vendor/ (PMG_SEARCH, PMG_FIND). Якщо вони не завантажились, пошук працює простіше:
  * за точним збігом підрядка.
  */
-import { escapeHtml } from './util.js?v=20261208b';
+import { escapeHtml } from './util.js?v=20261208c';
 
 const WORD = /[0-9a-zа-яґєії']+/g;
 const MIN_WORD_LENGTH = 3;   // коротші слова («на», «до») для пошуку нічого не важать

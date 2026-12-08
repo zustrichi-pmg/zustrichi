@@ -11,9 +11,9 @@
  *
  * Розмітка вкладки - в index.html (#tab-ask), тут лише поведінка.
  */
-import { loadBackend } from './backend.js?v=20261208b';
-import { stemsOf } from './search.js?v=20261208b';
-import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208b';
+import { loadBackend } from './backend.js?v=20261208c';
+import { stemsOf } from './search.js?v=20261208c';
+import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208c';
 
 const HINT_DELAY_MS = 400;     // пауза після останньої літери, перш ніж шукати схожі відповіді
 const HINT_LIMIT = 3;
@@ -174,7 +174,8 @@ function showReceipt(code) {
       <button type="button" class="link-button" data-copy-text="${escapeHtml(code)}">скопіювати</button>
       <button type="button" class="link-button" data-check-code="${escapeHtml(code)}">перевірити стан</button>
     </div>
-    <small>Код збережено й у цьому браузері. Якщо вказали пошту, відповідь надійде ще й туди.</small>`;
+    <small>Код збережено й у цьому браузері. Відповідь з'явиться тут, за кодом; пошту, якщо ви її вказали,
+      співробітники НСЗУ використають, щоб уточнити питання.</small>`;
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 

@@ -4,9 +4,9 @@
  * Які питання бачить співробітник, вирішує база: свого підрозділу, адміністратор - усі.
  * Які дії доступні - теж база; тут кнопки лише ховаються або вимикаються для зручності.
  */
-import { stemsOf } from '../search.js?v=20261208b';
-import { escapeHtml, formatDate, packageLabel } from '../util.js?v=20261208b';
-import { element, runAction } from './ui.js?v=20261208b';
+import { stemsOf } from '../search.js?v=20261208c';
+import { escapeHtml, formatDate, packageLabel } from '../util.js?v=20261208c';
+import { element, runAction } from './ui.js?v=20261208c';
 
 const STATUS = {
   new: { label: 'Нове', badge: 'is-new' },

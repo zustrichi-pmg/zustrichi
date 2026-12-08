@@ -4,8 +4,8 @@
  * Усе тут - звичайні таблиці з кнопками. Після кожної зміни дані перечитуються з бази,
  * щоб на екрані було саме те, що збережено.
  */
-import { escapeHtml } from '../util.js?v=20261208b';
-import { ROLE_LABELS, element, runAction, showMessage } from './ui.js?v=20261208b';
+import { escapeHtml } from '../util.js?v=20261208c';
+import { ROLE_LABELS, element, runAction, showMessage } from './ui.js?v=20261208c';
 
 /**
  * @param {object}   context                 спільні дані сторінки (див. app.js)
