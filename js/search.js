@@ -11,7 +11,7 @@
  * vendor/ (PMG_SEARCH, PMG_FIND). Якщо вони не завантажились, пошук працює простіше:
  * за точним збігом підрядка.
  */
-import { escapeHtml } from './util.js';
+import { escapeHtml } from './util.js?v=20261208a';
 
 const WORD = /[0-9a-zа-яґєії']+/g;
 const MIN_WORD_LENGTH = 3;   // коротші слова («на», «до») для пошуку нічого не важать
@@ -138,17 +138,28 @@ export function findAnswers(answers, query, ranker, packageName) {
   let note = '';
 
   if (window.PMG_FIND) {
-    const result = window.PMG_FIND.search(answers, query, {
-      text: (answer) => answer.searchText,
-      scope: 'zustrichi',
-    });
-    found = result.items
-      .sort((a, b) => b.score - a.score || b.e.order - a.e.order)
-      .map((item) => item.e);
-    note = result.note || '';
-  } else {
-    const needle = normalize(query);
-    found = answers.filter((answer) => answer.searchText.includes(needle));
+    try {
+      const result = window.PMG_FIND.search(answers, query, {
+        text: (answer) => answer.searchText,
+        scope: 'zustrichi',
+      });
+      found = result.items
+        .sort((a, b) => b.score - a.score || b.e.order - a.e.order)
+        .map((item) => item.e);
+      note = result.note || '';
+    } catch (error) {
+      // Модуль пошуку не впорався з запитом - не лишаємо людину з нулем, шукаємо простіше нижче
+      found = [];
+    }
+  }
+
+  // Частина слова («невр», «лаб»): кожне слово запиту має трапитись у тексті як підрядок
+  if (!found.length) {
+    const parts = normalize(query).match(WORD) || [];
+    if (parts.length) {
+      found = answers.filter((answer) => parts.every((part) => answer.searchText.includes(part)));
+      if (found.length && window.PMG_FIND) note = 'за частиною слова';
+    }
   }
 
   if (!found.length) {

@@ -7,12 +7,12 @@
  *
  * Спільне для вкладок лежить в об'єкті context (див. openWorkspace).
  */
-import { IS_DEMO, loadBackend } from '../backend.js';
-import { loadSiteData } from '../data.js';
-import { createRanker } from '../search.js';
-import { setupAdminTabs } from './admin.js';
-import { setupQuestionsTab } from './questions.js';
-import { ROLE_LABELS, element, showMessage } from './ui.js';
+import { IS_DEMO, loadBackend } from '../backend.js?v=20261208a';
+import { loadSiteData } from '../data.js?v=20261208a';
+import { createRanker } from '../search.js?v=20261208a';
+import { setupAdminTabs } from './admin.js?v=20261208a';
+import { setupQuestionsTab } from './questions.js?v=20261208a';
+import { ROLE_LABELS, element, showMessage } from './ui.js?v=20261208a';
 
 const TABS = ['questions', 'routing', 'staff'];
 

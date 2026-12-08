@@ -8,10 +8,10 @@
  *
  * Посилання на відповідь: …/#i-4-23 (зустріч 4, питання 23); на пошук: …/#q=підрядники.
  */
-import { answerCard } from './card.js';
-import { loadSiteData } from './data.js';
-import { createRanker, findAnswers } from './search.js';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js';
+import { answerCard } from './card.js?v=20261208a';
+import { loadSiteData } from './data.js?v=20261208a';
+import { createRanker, findAnswers } from './search.js?v=20261208a';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208a';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
@@ -139,7 +139,16 @@ function renderAnswers() {
   let stems = null;
   const query = state.query.trim();
   if (query) {
-    const result = findAnswers(list, query, ranker, state.package);
+    let result = findAnswers(list, query, ranker, state.package);
+    // Вибрані тема, зустріч чи пакет могли сховати відповідь: тоді шукаємо в усіх і кажемо про це
+    const filtered = list.length !== site.answers.length;
+    if (!result.found.length && filtered) {
+      const everywhere = findAnswers(site.answers, query, ranker, '');
+      if (everywhere.found.length) {
+        result = everywhere;
+        result.note = 'у вибраних фільтрах нічого - показано з усіх відповідей';
+      }
+    }
     list = result.found;
     note = result.note;
     stems = result.stems;
