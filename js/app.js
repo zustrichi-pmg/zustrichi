@@ -12,13 +12,13 @@
  * Форма питань закладів (вкладка «Поставити питання», js/ask.js) видна, коли ASK_ENABLED
  * у config.js, або за адресою з ?ask (справжня база) чи ?demo (демонстрація).
  */
-import { checkCode, initAsk } from './ask.js?v=20261208f';
-import { IS_DEMO } from './backend.js?v=20261208f';
-import { answerCard } from './card.js?v=20261208f';
-import { ASK_ENABLED } from './config.js?v=20261208f';
-import { loadSiteData } from './data.js?v=20261208f';
-import { createRanker, findAnswers, stemsOf } from './search.js?v=20261208f';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208f';
+import { checkCode, initAsk } from './ask.js?v=20261208g';
+import { IS_DEMO } from './backend.js?v=20261208g';
+import { answerCard } from './card.js?v=20261208g';
+import { ASK_ENABLED } from './config.js?v=20261208g';
+import { loadSiteData } from './data.js?v=20261208g';
+import { createRanker, findAnswers, stemsOf } from './search.js?v=20261208g';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208g';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
@@ -102,7 +102,7 @@ function renderChips(containerId, stateKey, options, visible = 0) {
     const isHidden = visible && !isExpanded && index >= visible && !isActive;
     if (isHidden) return '';
     return `<button type="button" class="chip ${isActive ? 'is-active' : ''}" data-value="${escapeHtml(value)}">
-              ${escapeHtml(label)}<small>${count}</small>
+              ${escapeHtml(label)}<small title="Відповідей: ${count}">${count}</small>
             </button>`;
   });
   if (visible && options.length > visible) {
@@ -137,7 +137,8 @@ function renderFilters() {
     const meeting = site.meetings.find((item) => item.n === number);
     return [number, `№ ${number} · ${formatDate(meeting.date).slice(0, 5)}`, count];
   }));
-  renderChips('filter-package', 'package', packageCounts().map(([name, count]) => [name, name, count]), PACKAGES_SHOWN);
+  renderChips('filter-package', 'package',
+    packageCounts().map(([name, count]) => [name, packageLabel(name), count]), PACKAGES_SHOWN);
   element('search-package').value = state.package;
 }
 

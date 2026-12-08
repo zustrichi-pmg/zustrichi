@@ -13,8 +13,8 @@
  * Ключ відповіді - «номер зустрічі-номер питання», наприклад «4-23». Ним позначено
  * посилання (#i-4-23), роз'яснення й перенаправлення.
  */
-import { normalize, stemsOf } from './search.js?v=20261208f';
-import { splitPackages, timeToMinutes } from './util.js?v=20261208f';
+import { normalize, stemsOf } from './search.js?v=20261208g';
+import { splitPackages, timeToMinutes } from './util.js?v=20261208g';
 
 /** Статуси питання, з якими воно потрапляє на сайт, і підпис до них. */
 export const ANSWER_STATUS = {

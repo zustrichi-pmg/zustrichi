@@ -337,9 +337,28 @@ section {
   color: var(--on-brand);
 }
 
+/* Кількість відповідей - окремим кружечком, щоб «Пакет 1» і «27» не читались як одне */
 .chips button.chip small {
-  margin-left: 4px;
-  opacity: 0.6;
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--pill);
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.chips button.chip.is-active small {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--on-brand);
+}
+
+.filters-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .result-bar {

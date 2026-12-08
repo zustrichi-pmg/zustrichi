@@ -11,7 +11,7 @@
  * vendor/ (PMG_SEARCH, PMG_FIND). Якщо вони не завантажились, пошук працює простіше:
  * за точним збігом підрядка.
  */
-import { escapeHtml } from './util.js?v=20261208f';
+import { escapeHtml } from './util.js?v=20261208g';
 
 const WORD = /[0-9a-zа-яґєії']+/g;
 const MIN_WORD_LENGTH = 3;   // коротші слова («на», «до») для пошуку нічого не важать
@@ -35,6 +35,13 @@ export function stemsOf(text) {
   return words.map(stemOf).filter(Boolean);
 }
 
+/** Чи підсвічувати слово: його основа є серед основ запиту або слово починається з однієї з них. */
+function matches(word, stems, prefixes) {
+  const stem = stemOf(word);
+  if (stem && stems.has(stem)) return true;
+  return !/^\d+$/.test(word) && prefixes.some((prefix) => word.startsWith(prefix));
+}
+
 /**
  * Обгортає в <mark> слова тексту, основи яких є в наборі stems.
  * Повертає готовий безпечний HTML.
@@ -46,14 +53,16 @@ export function highlight(text, stems) {
   // normalize() зберігає довжину рядка, тому позиції слів у нормалізованому
   // тексті збігаються з позиціями в оригіналі.
   const normalized = normalize(source);
+  // Частина слова («невр» → «невролог»): слово підсвічується, якщо починається з основи запиту.
+  // Числа - лише точний збіг, щоб «3» не підсвічувало «35».
+  const prefixes = [...stems].filter((stem) => stem.length >= MIN_WORD_LENGTH && !/^\d+$/.test(stem));
   const wordPattern = new RegExp(WORD.source, 'g');
   let html = '';
   let copiedUpTo = 0;
   let match;
 
   while ((match = wordPattern.exec(normalized))) {
-    const stem = stemOf(match[0]);
-    if (!stem || !stems.has(stem)) continue;
+    if (!matches(match[0], stems, prefixes)) continue;
 
     const start = match.index;
     const end = start + match[0].length;
