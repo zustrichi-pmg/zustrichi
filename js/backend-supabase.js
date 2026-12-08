@@ -13,7 +13,7 @@
  * перетворення в одному місці, у функціях to…() нижче.
  */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_KEY, SUPABASE_URL } from './config.js?v=20261208e';
+import { SUPABASE_KEY, SUPABASE_URL } from './config.js?v=20261208f';
 
 const client = createClient(SUPABASE_URL, SUPABASE_KEY);
 

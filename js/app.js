@@ -12,13 +12,13 @@
  * Форма питань закладів (вкладка «Поставити питання», js/ask.js) видна, коли ASK_ENABLED
  * у config.js, або за адресою з ?ask (справжня база) чи ?demo (демонстрація).
  */
-import { checkCode, initAsk } from './ask.js?v=20261208e';
-import { IS_DEMO } from './backend.js?v=20261208e';
-import { answerCard } from './card.js?v=20261208e';
-import { ASK_ENABLED } from './config.js?v=20261208e';
-import { loadSiteData } from './data.js?v=20261208e';
-import { createRanker, findAnswers } from './search.js?v=20261208e';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208e';
+import { checkCode, initAsk } from './ask.js?v=20261208f';
+import { IS_DEMO } from './backend.js?v=20261208f';
+import { answerCard } from './card.js?v=20261208f';
+import { ASK_ENABLED } from './config.js?v=20261208f';
+import { loadSiteData } from './data.js?v=20261208f';
+import { createRanker, findAnswers, stemsOf } from './search.js?v=20261208f';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208f';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
@@ -265,7 +265,7 @@ function resetFilters() {
  * Відкриває відповідь за ключем: скидає фільтри, прокручує до картки й підсвічує її.
  * Якщо відповідь згодом уточнено, відкриває чинну.
  */
-function openAnswer(requestedKey) {
+function openAnswer(requestedKey, stems = null) {
   const answer = site.byKey.get(site.resolveKey(requestedKey));
   if (!answer) return;
 
@@ -273,7 +273,12 @@ function openAnswer(requestedKey) {
   state.limit = Math.max(PAGE_SIZE, site.answers.indexOf(answer) + 10);   // щоб картка точно була на сторінці
   showTab('answers');
 
-  const card = element('answer-list').querySelector(`[data-key="${CSS.escape(answer.key)}"]`);
+  let card = element('answer-list').querySelector(`[data-key="${CSS.escape(answer.key)}"]`);
+  if (card && stems && stems.size) {
+    // Відкрито з форми питання: у картці підсвічуємо слова, що збіглися з питанням закладу
+    card.outerHTML = answerCard(answer, stems, relatedTo(answer));
+    card = element('answer-list').querySelector(`[data-key="${CSS.escape(answer.key)}"]`);
+  }
   if (card) {
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.classList.add('is-flash');
@@ -300,7 +305,10 @@ function onCardButtonClick(event) {
   if (!button) return;
 
   if (button.dataset.open) {
-    openAnswer(button.dataset.open);
+    // Кнопка з підказки форми питання: передаємо слова питання, щоб підсвітити їх у картці
+    const fromAsk = button.closest('#tab-ask');
+    const stems = fromAsk ? new Set(stemsOf(element('ask-question').value)) : null;
+    openAnswer(button.dataset.open, stems);
   } else if (button.dataset.copy) {
     copyWithFeedback(button, site.byKey.get(button.dataset.copy).answer);
   } else {
