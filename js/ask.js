@@ -11,9 +11,9 @@
  *
  * Розмітка вкладки - в index.html (#tab-ask), тут лише поведінка.
  */
-import { loadBackend } from './backend.js?v=20261208c';
-import { stemsOf } from './search.js?v=20261208c';
-import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208c';
+import { loadBackend } from './backend.js?v=20261208d';
+import { stemsOf } from './search.js?v=20261208d';
+import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208d';
 
 const HINT_DELAY_MS = 400;     // пауза після останньої літери, перш ніж шукати схожі відповіді
 const HINT_LIMIT = 3;

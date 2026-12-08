@@ -12,7 +12,7 @@ export const IS_DEMO = new URLSearchParams(location.search).has('demo');
 
 export async function loadBackend() {
   const module = IS_DEMO
-    ? await import('./backend-demo.js?v=20261208c')
-    : await import('./backend-supabase.js?v=20261208c');
+    ? await import('./backend-demo.js?v=20261208d')
+    : await import('./backend-supabase.js?v=20261208d');
   return module.backend;
 }
