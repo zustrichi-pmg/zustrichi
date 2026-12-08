@@ -256,3 +256,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Незворотна дія (видалення питання) */
+.link-button.is-danger {
+  margin-left: auto;
+  color: #b3261e;
+}

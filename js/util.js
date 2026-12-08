@@ -16,9 +16,10 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
 }
 
-/** '2026-12-04' → '04.12.2026' */
+/** '2026-12-04' або '2026-12-04T10:00:00Z' → '04.12.2026'. Не дата - порожній рядок. */
 export function formatDate(isoDate) {
-  return String(isoDate || '').slice(0, 10).split('-').reverse().join('.');
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || ''));
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : '';
 }
 
 /** '9:34' → 574 (хвилин від початку доби). Потрібно, щоб упорядкувати питання однієї зустрічі. */

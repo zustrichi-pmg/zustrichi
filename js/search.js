@@ -11,10 +11,16 @@
  * vendor/ (PMG_SEARCH, PMG_FIND). Якщо вони не завантажились, пошук працює простіше:
  * за точним збігом підрядка.
  */
-import { escapeHtml } from './util.js?v=20261208g';
+import { escapeHtml } from './util.js?v=20261208j';
 
 const WORD = /[0-9a-zа-яґєії']+/g;
 const MIN_WORD_LENGTH = 3;   // коротші слова («на», «до») для пошуку нічого не важать
+
+// Службові слова: у пошуку беруть участь, але жовтим їх не підсвічуємо - інакше в довгому
+// питанні закладу підсвітилось би пів тексту.
+const NOT_HIGHLIGHTED = new Set(('або але для без при про під над між щодо якщо коли тоді також тому того цей ця це ці '
+  + 'він вона воно вони його її їх який яка яке які що щоб так ні ще вже лише тільки дуже '
+  + 'буде були було бути має мають можна може треба потрібно').split(' '));
 
 /** Зводить текст до одного вигляду: малі літери, один апостроф, без латинських двійників. */
 export function normalize(text) {
@@ -37,6 +43,7 @@ export function stemsOf(text) {
 
 /** Чи підсвічувати слово: його основа є серед основ запиту або слово починається з однієї з них. */
 function matches(word, stems, prefixes) {
+  if (NOT_HIGHLIGHTED.has(word)) return false;
   const stem = stemOf(word);
   if (stem && stems.has(stem)) return true;
   return !/^\d+$/.test(word) && prefixes.some((prefix) => word.startsWith(prefix));

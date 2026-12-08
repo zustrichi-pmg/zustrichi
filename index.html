@@ -3,9 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Політика безпеки вмісту: сторінка виконує лише власні скрипти й стилі, а дані бере лише
+       зі свого сайту та з бази (адреса бази - та сама, що в js/config.js). Вбудовані скрипти,
+       чужі сайти й рамки заборонено. Заголовок сервера був би надійніший, але GitHub Pages
+       заголовків не дає; на сервері НСЗУ цю політику варто перенести в заголовок і додати frame-ancestors. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://jtykoofjboxrtljbpfrj.supabase.co; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>Зустрічі НСЗУ із закладами: питання й відповіді - контрактування 2027</title>
   <meta name="description" content="Питання закладів охорони здоров'я і відповіді НСЗУ на зустрічах щодо укладення договорів на 2027 рік.">
-  <link rel="stylesheet" href="css/site.css?v=20261208g">
+  <link rel="stylesheet" href="css/site.css?v=20261208j">
 </head>
 <body>
 
@@ -41,11 +48,11 @@
   <main class="wrap">
     <div class="stats" id="stats"></div>
 
-    <nav class="tabs" id="tabs">
-      <button type="button" data-tab="answers" class="is-active">Відповіді</button>
-      <button type="button" data-tab="meetings">Зустрічі</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Розділи сайту">
+      <button type="button" role="tab" aria-selected="true" data-tab="answers" class="is-active">Відповіді</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="meetings">Зустрічі</button>
       <!-- Форма закладів: видно, коли ASK_ENABLED у js/config.js або адреса з ?ask / ?demo -->
-      <button type="button" data-tab="ask" id="tab-ask-button" hidden>Поставити питання</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="ask" id="tab-ask-button" hidden>Поставити питання</button>
     </nav>
 
     <!-- Вкладка «Відповіді»: фільтри ліворуч, картки праворуч -->
@@ -60,7 +67,7 @@
         </aside>
         <div>
           <div class="result-bar">
-            <span id="result-count"></span>
+            <span id="result-count" role="status" aria-live="polite"></span>
             <span class="result-note" id="result-note"></span>
             <button type="button" class="link-button" id="reset-filters">Скинути фільтри</button>
           </div>
@@ -120,7 +127,7 @@
             <small class="ask-counter" id="ask-counter"></small>
           </label>
 
-          <div class="ask-hint" id="ask-hint" hidden></div>
+          <div class="ask-hint" id="ask-hint" aria-live="polite" hidden></div>
 
           <!-- Поле-пастка для ботів: людина його не бачить. Заповнене - питання не зберігається. -->
           <div class="ask-trap" aria-hidden="true">
@@ -150,7 +157,7 @@
             <input id="ask-code" placeholder="Код питання" autocomplete="off" spellcheck="false">
             <button type="submit" class="button">Перевірити</button>
           </form>
-          <div class="ask-status" id="ask-status" hidden></div>
+          <div class="ask-status" id="ask-status" aria-live="polite" hidden></div>
           <div class="ask-my-codes" id="ask-my-codes" hidden></div>
         </aside>
       </div>
@@ -165,8 +172,8 @@
   <noscript>Для пошуку відповідей увімкніть JavaScript.</noscript>
 
   <!-- Модулі пошуку (нормалізація тексту, основи слів): створюють PMG_SEARCH і PMG_FIND -->
-  <script src="vendor/pmg-search-norm.js?v=20261208g"></script>
-  <script src="vendor/pmg-code-search.js?v=20261208g"></script>
-  <script type="module" src="js/app.js?v=20261208g"></script>
+  <script src="vendor/pmg-search-norm.js?v=20261208j"></script>
+  <script src="vendor/pmg-code-search.js?v=20261208j"></script>
+  <script type="module" src="js/app.js?v=20261208j"></script>
 </body>
 </html>

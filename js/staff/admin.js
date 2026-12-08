@@ -4,8 +4,8 @@
  * Усе тут - звичайні таблиці з кнопками. Після кожної зміни дані перечитуються з бази,
  * щоб на екрані було саме те, що збережено.
  */
-import { escapeHtml } from '../util.js?v=20261208g';
-import { ROLE_LABELS, element, runAction, showMessage } from './ui.js?v=20261208g';
+import { escapeHtml } from '../util.js?v=20261208j';
+import { ROLE_LABELS, element, runAction, showMessage } from './ui.js?v=20261208j';
 
 /**
  * @param {object}   context                 спільні дані сторінки (див. app.js)
@@ -138,7 +138,7 @@ export function setupAdminTabs(context, { onUnitsChanged }) {
         <td>${escapeHtml(member.fullName)}</td>
         <td>${escapeHtml(member.email)}</td>
         <td>${escapeHtml(member.unitId ? unitName(member.unitId) : '-')}</td>
-        <td>${ROLE_LABELS[member.role]}</td>
+        <td>${escapeHtml(ROLE_LABELS[member.role] || member.role)}</td>
         <td>${member.userId === context.me.userId ? '' : `<button type="button" class="link-button" data-remove="${escapeHtml(member.userId)}">забрати доступ</button>`}</td>
       </tr>`);
 

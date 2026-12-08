@@ -12,13 +12,13 @@
  * Форма питань закладів (вкладка «Поставити питання», js/ask.js) видна, коли ASK_ENABLED
  * у config.js, або за адресою з ?ask (справжня база) чи ?demo (демонстрація).
  */
-import { checkCode, initAsk } from './ask.js?v=20261208g';
-import { IS_DEMO } from './backend.js?v=20261208g';
-import { answerCard } from './card.js?v=20261208g';
-import { ASK_ENABLED } from './config.js?v=20261208g';
-import { loadSiteData } from './data.js?v=20261208g';
-import { createRanker, findAnswers, stemsOf } from './search.js?v=20261208g';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208g';
+import { checkCode, initAsk } from './ask.js?v=20261208j';
+import { IS_DEMO } from './backend.js?v=20261208j';
+import { answerCard } from './card.js?v=20261208j';
+import { ASK_ENABLED } from './config.js?v=20261208j';
+import { loadSiteData } from './data.js?v=20261208j';
+import { createRanker, findAnswers, stemsOf } from './search.js?v=20261208j';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208j';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
@@ -101,7 +101,7 @@ function renderChips(containerId, stateKey, options, visible = 0) {
     const isActive = state[stateKey] === String(value);
     const isHidden = visible && !isExpanded && index >= visible && !isActive;
     if (isHidden) return '';
-    return `<button type="button" class="chip ${isActive ? 'is-active' : ''}" data-value="${escapeHtml(value)}">
+    return `<button type="button" class="chip ${isActive ? 'is-active' : ''}" aria-pressed="${isActive}" data-value="${escapeHtml(value)}">
               ${escapeHtml(label)}<small title="Відповідей: ${count}">${count}</small>
             </button>`;
   });
@@ -251,7 +251,9 @@ function showTab(tab) {
   element('tab-meetings').hidden = tab !== 'meetings';
   element('tab-ask').hidden = tab !== 'ask';
   element('tabs').querySelectorAll('button').forEach((button) => {
-    button.classList.toggle('is-active', button.dataset.tab === tab);
+    const isActive = button.dataset.tab === tab;
+    button.classList.toggle('is-active', isActive);
+    button.setAttribute('aria-selected', String(isActive));
   });
   if (tab === 'answers') renderAnswers();
   else if (tab === 'meetings') renderMeeting();
@@ -356,11 +358,17 @@ function bindEvents() {
     renderAnswers();
   });
   document.addEventListener('click', onCardButtonClick);
+  window.addEventListener('hashchange', applyAddress);   // людина вставила в рядок адреси інше посилання
 }
 
 /** Адреса сторінки може вести на відповідь (#i-4-23) або на пошук (#q=…). */
 function applyAddress() {
-  const hash = decodeURIComponent(location.hash.slice(1));
+  let hash = '';
+  try {
+    hash = decodeURIComponent(location.hash.slice(1));
+  } catch (error) {
+    return;   // зіпсована адреса (обірваний %-код): показуємо сторінку як звичайно
+  }
   if (hash.startsWith('i-')) {
     openAnswer(hash.slice(2));
   } else if (ASK_SHOWN && hash === 'ask') {

@@ -202,8 +202,27 @@ section {
   min-width: 0;
   height: 44px;
   border: 0;
-  outline: 0;
+  outline: 0;   /* рамку фокуса показує весь блок пошуку - правило нижче */
   background: transparent;
+}
+
+.search:focus-within {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.75), 0 6px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* Видимий фокус для тих, хто ходить сторінкою з клавіатури */
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--brand-2);
+  outline-offset: 2px;
+}
+
+.search input:focus-visible {
+  outline: 0;
 }
 
 .search select {

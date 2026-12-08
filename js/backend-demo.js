@@ -61,7 +61,12 @@ const questions = [
 
 // Коди питань у демо: 00000000-0000-4000-8000-00000000000N (N - номер питання).
 // Код 00000000-0000-4000-8000-000000000001 показує питання з відповіддю.
-questions.forEach((item) => { item.trackCode = `00000000-0000-4000-8000-${String(item.id).padStart(12, '0')}`; });
+questions.forEach((item) => {
+  item.trackCode = `00000000-0000-4000-8000-${String(item.id).padStart(12, '0')}`;
+  item.updatedAt = item.createdAt;
+});
+
+const PUBLISHED = ['answered', 'duplicate', 'rejected'];   // статуси, з якими заклад бачить відповідь
 
 let signedIn = null;   // запис зі staff або null
 let nextId = 100;
@@ -86,6 +91,14 @@ function visibleQuestion(questionId) {
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
+/** Останнього адміністратора не можна ні видалити, ні понизити: інакше нікому буде керувати. */
+function lastAdminStays(member, newRole) {
+  const admins = staff.filter((item) => item.role === 'admin');
+  if (member.role === 'admin' && newRole !== 'admin' && admins.length === 1) {
+    throw new Error('Це єдиний адміністратор. Спершу призначте іншого');
+  }
+}
+
 /** Код питання в демо: вигаданий, такого самого вигляду, як у базі (uuid). */
 const newCode = () => (crypto.randomUUID ? crypto.randomUUID()
   : '00000000-0000-4000-8000-' + String(Date.now()).padStart(12, '0').slice(-12));
@@ -95,16 +108,18 @@ export const backend = {
   async submitQuestion(q) {
     if (q.website) return newCode();   // поле-пастка: «прийнято», нічого не зберігаємо
     const edrpou = String(q.edrpou || '').replace(/\D/g, '');
-    if (!/^\d{8}(\d{2})?$/.test(edrpou)) throw new Error('ЄДРПОУ - 8 цифр (код ФОП - 10)');
-    if (q.question.trim().length < 10) throw new Error('Питання надто коротке');
-    const sameDay = questions.filter((item) => item.edrpou === edrpou
-      && Date.now() - Date.parse(item.createdAt) < 24 * 3600 * 1000);
-    if (sameDay.length >= 10) throw new Error('Не більше 10 питань від одного закладу за добу');
+    const text = String(q.question || '').trim();
+    if (!/^\d{8}(\d{2})?$/.test(edrpou)) throw new Error('Код ЄДРПОУ - 8 цифр (для ФОП - 10)');
+    if (text.length < 10 || text.length > 2000) throw new Error('Питання має бути від 10 до 2000 знаків');
+    if (questions.some((item) => item.edrpou === edrpou && item.question === text)) {
+      throw new Error('Таке питання від закладу вже надіслано');
+    }
+    // Обмеження частоти за адресою відправника є лише в справжній базі
     const rule = rules.find((item) => item.package === (q.package || null)) || null;
     const item = {
-      id: nextId++, trackCode: newCode(), createdAt: new Date().toISOString(),
+      id: nextId++, trackCode: newCode(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       facilityName: q.facilityName.trim(), edrpou, contactEmail: q.contactEmail.trim() || null,
-      package: q.package || null, topic: q.topic || null, question: q.question.trim(),
+      package: q.package || null, topic: q.topic || null, question: text,
       unitId: rule ? rule.unitId : units.find((unit) => unit.isDefault).id,
       status: 'new', answer: null, answerRef: null, isPublic: false, answeredAt: null, draft: '', note: '',
     };
@@ -115,8 +130,14 @@ export const backend = {
   async questionStatus(code) {
     const item = questions.find((question) => question.trackCode === code.trim());
     if (!item) return null;
-    const { question, package: pkg, topic, status, answer, answerRef, createdAt, answeredAt } = item;
-    return { question, package: pkg, topic, status, answer, answerRef, createdAt, answeredAt };
+    const shown = PUBLISHED.includes(item.status);   // до публікації заклад відповіді не бачить
+    return {
+      question: item.question, package: item.package, topic: item.topic, status: item.status,
+      answer: shown ? item.answer : null,
+      answerRef: item.status === 'duplicate' ? item.answerRef : null,
+      createdAt: item.createdAt,
+      answeredAt: shown ? item.answeredAt : null,
+    };
   },
 
   async signIn(email) {
@@ -145,7 +166,9 @@ export const backend = {
 
   async listQuestions() {
     const me = requireStaff();
-    return copy(questions.filter((item) => me.role === 'admin' || item.unitId === me.unitId));
+    const visible = questions.filter((item) => me.role === 'admin' || item.unitId === me.unitId);
+    // Код питання - секрет закладу: співробітникові його не віддаємо, як і база
+    return { questions: copy(visible).map(({ trackCode, ...rest }) => rest), doneTruncated: false };
   },
 
   async saveDraft(questionId, draft, note) {
@@ -153,25 +176,40 @@ export const backend = {
   },
 
   async takeInWork(questionId) {
-    visibleQuestion(questionId).status = 'in_work';
+    const question = visibleQuestion(questionId);
+    if (question.status !== 'new') return;
+    Object.assign(question, { status: 'in_work', updatedAt: new Date().toISOString() });
   },
 
-  async publishAnswer(questionId, fields) {
+  async publishAnswer(questionId, fields, knownUpdatedAt) {
     const question = visibleQuestion(questionId);
     if (signedIn.role === 'expert') throw new Error('Опублікувати відповідь може керівник підрозділу');
+    if (question.updatedAt !== knownUpdatedAt) {
+      throw new Error('Питання тим часом змінив інший співробітник. Скопіюйте свій текст, натисніть «Оновити» і повторіть');
+    }
     const isAnswer = ['answered', 'duplicate'].includes(fields.status);
     if (isAnswer && !fields.answer.trim()) throw new Error('Щоб опублікувати, впишіть відповідь');
     if (fields.isPublic && !isAnswer) throw new Error('Показати всім можна лише питання з опублікованою відповіддю');
-    Object.assign(question, fields, { answeredAt: new Date().toISOString() });
+    const now = new Date().toISOString();
+    Object.assign(question, fields, {
+      answerRef: fields.status === 'duplicate' ? fields.answerRef || null : null,
+      answeredAt: PUBLISHED.includes(fields.status) ? now : null,
+      updatedAt: now,
+    });
   },
 
   async reassignQuestion(questionId, unitId) {
-    visibleQuestion(questionId).unitId = unitId;
+    const unit = units.find((item) => item.id === unitId && item.isActive);
+    if (!unit) throw new Error('Підрозділ не знайдено або він неактивний');
+    Object.assign(visibleQuestion(questionId), { unitId, status: 'new', updatedAt: new Date().toISOString() });
   },
 
   async saveUnit(unit) {
     requireAdmin();
+    const current = units.find((item) => item.id === unit.id);
+    if (current?.isDefault && !unit.isDefault) throw new Error('Спершу призначте інший підрозділ за замовчуванням');
     if (unit.isDefault) units.forEach((item) => { item.isDefault = false; });
+    if (unit.isDefault) unit = { ...unit, isActive: true };
     const existing = units.find((item) => item.id === unit.id);
     if (existing) Object.assign(existing, unit);
     else units.push({ ...unit, id: nextId++ });
@@ -184,7 +222,8 @@ export const backend = {
 
   async deleteRule(ruleId) {
     requireAdmin();
-    rules.splice(rules.findIndex((item) => item.id === ruleId), 1);
+    const index = rules.findIndex((item) => item.id === ruleId);
+    if (index >= 0) rules.splice(index, 1);
   },
 
   async listStaff() {
@@ -195,12 +234,23 @@ export const backend = {
   async setStaff(member) {
     requireAdmin();
     const existing = staff.find((item) => item.email === member.email);
+    if (existing) lastAdminStays(existing, member.role);
     if (existing) Object.assign(existing, member);
     else staff.push({ ...member, userId: `demo-${nextId++}` });
   },
 
   async removeStaff(userId) {
     requireAdmin();
-    staff.splice(staff.findIndex((item) => item.userId === userId), 1);
+    const index = staff.findIndex((item) => item.userId === userId);
+    if (index < 0) return;
+    lastAdminStays(staff[index], null);
+    staff.splice(index, 1);
+  },
+
+  async deleteQuestion(questionId) {
+    requireAdmin();
+    const index = questions.findIndex((item) => item.id === questionId);
+    if (index < 0) throw new Error('Питання не знайдено');
+    questions.splice(index, 1);
   },
 };

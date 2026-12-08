@@ -7,12 +7,12 @@
  *
  * Спільне для вкладок лежить в об'єкті context (див. openWorkspace).
  */
-import { IS_DEMO, loadBackend } from '../backend.js?v=20261208g';
-import { loadSiteData } from '../data.js?v=20261208g';
-import { createRanker } from '../search.js?v=20261208g';
-import { setupAdminTabs } from './admin.js?v=20261208g';
-import { setupQuestionsTab } from './questions.js?v=20261208g';
-import { ROLE_LABELS, element, showMessage } from './ui.js?v=20261208g';
+import { IS_DEMO, loadBackend } from '../backend.js?v=20261208j';
+import { loadSiteData } from '../data.js?v=20261208j';
+import { createRanker } from '../search.js?v=20261208j';
+import { setupAdminTabs } from './admin.js?v=20261208j';
+import { setupQuestionsTab } from './questions.js?v=20261208j';
+import { ROLE_LABELS, element, showMessage } from './ui.js?v=20261208j';
 
 const TABS = ['questions', 'routing', 'staff'];
 
@@ -86,6 +86,12 @@ async function route() {
 }
 
 async function start() {
+  // Сторінку співробітників не можна показувати в рамці на чужому сайті (захист від підміни кліків).
+  // Надійніший захист - заголовок сервера frame-ancestors; GitHub Pages заголовків не дає.
+  if (window.top !== window.self) {
+    document.body.textContent = 'Цю сторінку не можна відкривати в рамці. Відкрийте її окремою вкладкою.';
+    return;
+  }
   element('demo-bar').hidden = !IS_DEMO;
   backend = await loadBackend();
 
@@ -95,7 +101,10 @@ async function start() {
     try {
       await backend.signIn(element('login-email').value, element('login-password').value);
       message.textContent = '';
-      await route();
+      // Після справжнього входу сторінка відкривається начисто: так обробники кнопок
+      // гарантовано навішуються один раз. У демо вхід живе лише в пам'яті сторінки.
+      if (IS_DEMO) await route();
+      else location.reload();
     } catch (error) {
       showMessage(message, error.message, true);
     }

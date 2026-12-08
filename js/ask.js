@@ -11,9 +11,9 @@
  *
  * Розмітка вкладки - в index.html (#tab-ask), тут лише поведінка.
  */
-import { loadBackend } from './backend.js?v=20261208g';
-import { highlight, stemsOf } from './search.js?v=20261208g';
-import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208g';
+import { loadBackend } from './backend.js?v=20261208j';
+import { highlight, stemsOf } from './search.js?v=20261208j';
+import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208j';
 
 const HINT_DELAY_MS = 400;     // пауза після останньої літери, перш ніж шукати схожі відповіді
 const HINT_LIMIT = 3;
@@ -45,9 +45,14 @@ const backend = () => {
 
 /* ---------- Коди, збережені в цьому браузері ---------- */
 
+/** Читає перелік із localStorage. Вміст сховища не вважаємо надійним: беремо лише записи очікуваного вигляду. */
 function myCodes() {
   try {
-    return JSON.parse(localStorage.getItem(MY_CODES_KEY)) || [];
+    const list = JSON.parse(localStorage.getItem(MY_CODES_KEY));
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((item) => item && CODE.test(item.code) && typeof item.text === 'string' && typeof item.date === 'string')
+      .slice(0, MY_CODES_MAX);
   } catch (error) {
     return [];
   }

@@ -3,10 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Політика безпеки вмісту: сторінка виконує лише власні скрипти й стилі, а дані бере лише
+       зі свого сайту та з бази (адреса бази - та сама, що в js/config.js). Вбудовані скрипти,
+       чужі сайти й рамки заборонено. Заголовок сервера був би надійніший, але GitHub Pages
+       заголовків не дає; на сервері НСЗУ цю політику варто перенести в заголовок і додати frame-ancestors. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://jtykoofjboxrtljbpfrj.supabase.co; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Питання закладів - сторінка співробітників</title>
-  <link rel="stylesheet" href="css/site.css?v=20261208g">
-  <link rel="stylesheet" href="css/staff.css">
+  <link rel="stylesheet" href="css/site.css?v=20261208j">
+  <link rel="stylesheet" href="css/staff.css?v=20261208j">
 </head>
 <body>
 
@@ -76,6 +83,7 @@
           </label>
           <button type="button" class="link-button" id="refresh-questions">↻ Оновити</button>
         </div>
+        <p class="message" id="questions-message" role="status"></p>
         <div id="question-list"></div>
       </div>
 
@@ -154,8 +162,8 @@
   </main>
 
   <!-- Модулі пошуку: потрібні, щоб показати співробітникові схожі відповіді із зустрічей -->
-  <script src="vendor/pmg-search-norm.js?v=20261208g"></script>
-  <script src="vendor/pmg-code-search.js?v=20261208g"></script>
-  <script type="module" src="js/staff/app.js?v=20261208g"></script>
+  <script src="vendor/pmg-search-norm.js?v=20261208j"></script>
+  <script src="vendor/pmg-code-search.js?v=20261208j"></script>
+  <script type="module" src="js/staff/app.js?v=20261208j"></script>
 </body>
 </html>
