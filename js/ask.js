@@ -11,9 +11,9 @@
  *
  * Розмітка вкладки - в index.html (#tab-ask), тут лише поведінка.
  */
-import { loadBackend } from './backend.js?v=20261208d';
-import { stemsOf } from './search.js?v=20261208d';
-import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208d';
+import { loadBackend } from './backend.js?v=20261208e';
+import { highlight, stemsOf } from './search.js?v=20261208e';
+import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208e';
 
 const HINT_DELAY_MS = 400;     // пауза після останньої літери, перш ніж шукати схожі відповіді
 const HINT_LIMIT = 3;
@@ -99,7 +99,7 @@ function renderHint() {
     <b>Можливо, відповідь уже є:</b>
     <ul>${found.map((answer) => `
       <li>
-        <span>${escapeHtml(shorten(answer.question))}</span>
+        <span>${highlight(shorten(answer.question), new Set(stems))}</span>
         <button type="button" class="link-button" data-open="${escapeHtml(answer.key)}">відкрити відповідь</button>
       </li>`).join('')}
     </ul>

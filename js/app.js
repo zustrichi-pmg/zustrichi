@@ -12,13 +12,13 @@
  * Форма питань закладів (вкладка «Поставити питання», js/ask.js) видна, коли ASK_ENABLED
  * у config.js, або за адресою з ?ask (справжня база) чи ?demo (демонстрація).
  */
-import { checkCode, initAsk } from './ask.js?v=20261208d';
-import { IS_DEMO } from './backend.js?v=20261208d';
-import { answerCard } from './card.js?v=20261208d';
-import { ASK_ENABLED } from './config.js?v=20261208d';
-import { loadSiteData } from './data.js?v=20261208d';
-import { createRanker, findAnswers } from './search.js?v=20261208d';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208d';
+import { checkCode, initAsk } from './ask.js?v=20261208e';
+import { IS_DEMO } from './backend.js?v=20261208e';
+import { answerCard } from './card.js?v=20261208e';
+import { ASK_ENABLED } from './config.js?v=20261208e';
+import { loadSiteData } from './data.js?v=20261208e';
+import { createRanker, findAnswers } from './search.js?v=20261208e';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208e';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
