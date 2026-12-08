@@ -2,6 +2,7 @@
  * Бекенд на Supabase. Схема бази й правила доступу - backend/migrations.
  *
  * Функції бекенда (ті самі має backend-demo.js):
+ *   заклад (без входу): submitQuestion, questionStatus
  *   вхід:           signIn, signOut, currentStaff
  *   довідники:      listUnits, listRules
  *   питання:        listQuestions, saveDraft, takeInWork, publishAnswer, reassignQuestion
@@ -12,7 +13,7 @@
  * перетворення в одному місці, у функціях to…() нижче.
  */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_KEY, SUPABASE_URL } from './config.js?v=20261208a';
+import { SUPABASE_KEY, SUPABASE_URL } from './config.js?v=20261208b';
 
 const client = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -63,7 +64,43 @@ const toQuestion = (row, draft) => ({
   note: draft?.note || '',
 });
 
+const toStatus = (row) => ({
+  question: row.question,
+  package: row.package,
+  topic: row.topic,
+  status: row.status,
+  answer: row.answer,
+  answerRef: row.answer_ref,
+  createdAt: row.created_at,
+  answeredAt: row.answered_at,
+});
+
 export const backend = {
+  /* ---------- Заклад: без облікового запису ---------- */
+
+  /**
+   * Надсилає питання закладу. Повертає код питання: за ним заклад потім бачить відповідь.
+   * Перевірки й обмеження (10 питань від закладу на добу, поле-пастка) - у функції бази submit_question.
+   * @param q { facilityName, edrpou, contactEmail, package, topic, question, website }
+   */
+  async submitQuestion(q) {
+    return unwrap(await client.rpc('submit_question', {
+      p_facility_name: q.facilityName,
+      p_edrpou: q.edrpou,
+      p_contact_email: q.contactEmail,
+      p_package: q.package,
+      p_topic: q.topic,
+      p_question: q.question,
+      p_website: q.website,
+    }));
+  },
+
+  /** Стан питання за кодом. null - такого коду немає. */
+  async questionStatus(code) {
+    const rows = unwrap(await client.rpc('question_status', { p_code: code }));
+    return rows && rows.length ? toStatus(rows[0]) : null;
+  },
+
   /* ---------- Вхід ---------- */
 
   async signIn(email, password) {

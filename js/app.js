@@ -6,12 +6,19 @@
  *   - кожна дія змінює state і викликає render…() - сторінка перемальовується з нього;
  *   - розмітка сторінки - в index.html, тут лише заповнення блоків за їхніми id.
  *
- * Посилання на відповідь: …/#i-4-23 (зустріч 4, питання 23); на пошук: …/#q=підрядники.
+ * Посилання на відповідь: …/#i-4-23 (зустріч 4, питання 23); на пошук: …/#q=підрядники;
+ * на форму питання: …/#ask; на стан питання закладу: …/#code=<код>.
+ *
+ * Форма питань закладів (вкладка «Поставити питання», js/ask.js) видна, коли ASK_ENABLED
+ * у config.js, або за адресою з ?ask (справжня база) чи ?demo (демонстрація).
  */
-import { answerCard } from './card.js?v=20261208a';
-import { loadSiteData } from './data.js?v=20261208a';
-import { createRanker, findAnswers } from './search.js?v=20261208a';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208a';
+import { checkCode, initAsk } from './ask.js?v=20261208b';
+import { IS_DEMO } from './backend.js?v=20261208b';
+import { answerCard } from './card.js?v=20261208b';
+import { ASK_ENABLED } from './config.js?v=20261208b';
+import { loadSiteData } from './data.js?v=20261208b';
+import { createRanker, findAnswers } from './search.js?v=20261208b';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208b';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
@@ -21,7 +28,7 @@ const SEARCH_DELAY_MS = 150;   // пауза після останньої лі�
 const element = (id) => document.getElementById(id);
 
 const state = {
-  tab: 'answers',        // 'answers' | 'meetings'
+  tab: 'answers',        // 'answers' | 'meetings' | 'ask'
   query: '',
   package: '',
   topic: '',
@@ -30,6 +37,9 @@ const state = {
   expanded: new Set(),   // які переліки фільтрів розгорнуто ('topic', 'package')
   shownMeeting: null,    // зустріч, відкрита на вкладці «Зустрічі»
 };
+
+const params = new URLSearchParams(location.search);
+const ASK_SHOWN = ASK_ENABLED || params.has('ask') || IS_DEMO;
 
 let site;     // дані сайту (data.js)
 let ranker;   // оцінювач схожості питань (search.js)
@@ -238,11 +248,12 @@ function showTab(tab) {
   state.tab = tab;
   element('tab-answers').hidden = tab !== 'answers';
   element('tab-meetings').hidden = tab !== 'meetings';
+  element('tab-ask').hidden = tab !== 'ask';
   element('tabs').querySelectorAll('button').forEach((button) => {
     button.classList.toggle('is-active', button.dataset.tab === tab);
   });
   if (tab === 'answers') renderAnswers();
-  else renderMeeting();
+  else if (tab === 'meetings') renderMeeting();
 }
 
 function resetFilters() {
@@ -343,6 +354,11 @@ function applyAddress() {
   const hash = decodeURIComponent(location.hash.slice(1));
   if (hash.startsWith('i-')) {
     openAnswer(hash.slice(2));
+  } else if (ASK_SHOWN && hash === 'ask') {
+    showTab('ask');
+  } else if (ASK_SHOWN && hash.startsWith('code=')) {
+    showTab('ask');
+    checkCode(hash.slice(5));
   } else if (hash.startsWith('q=')) {
     state.query = hash.slice(2);
     element('search-text').value = state.query;
@@ -364,6 +380,11 @@ async function start() {
     .join(''));
 
   renderStats();
+  if (ASK_SHOWN) {
+    element('tab-ask-button').hidden = false;
+    element('ask-demo').hidden = !IS_DEMO;
+    initAsk(site, ranker, packageCounts(), topicCounts());
+  }
   bindEvents();
   renderAnswers();
   applyAddress();

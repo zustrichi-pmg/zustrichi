@@ -4,6 +4,7 @@
  * Усі дані вигадані й живуть у пам'яті сторінки: після оновлення сторінки все
  * повертається до початкового стану, у базу нічого не надсилається.
  * Вхід: пошта admin, head або expert і будь-який пароль.
+ * Форма закладів (index.html?demo) теж пише сюди: питання видно лише до оновлення сторінки.
  *
  * Набір функцій - той самий, що в backend-supabase.js. Правила «хто що бачить і може»
  * тут повторено спрощено; справжні правила - у базі (backend/migrations).
@@ -58,6 +59,10 @@ const questions = [
   },
 ];
 
+// Коди питань у демо: 00000000-0000-4000-8000-00000000000N (N - номер питання).
+// Код 00000000-0000-4000-8000-000000000001 показує питання з відповіддю.
+questions.forEach((item) => { item.trackCode = `00000000-0000-4000-8000-${String(item.id).padStart(12, '0')}`; });
+
 let signedIn = null;   // запис зі staff або null
 let nextId = 100;
 
@@ -81,7 +86,39 @@ function visibleQuestion(questionId) {
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
+/** Код питання в демо: вигаданий, такого самого вигляду, як у базі (uuid). */
+const newCode = () => (crypto.randomUUID ? crypto.randomUUID()
+  : '00000000-0000-4000-8000-' + String(Date.now()).padStart(12, '0').slice(-12));
+
 export const backend = {
+  /* Заклад: те саме, що робить функція бази submit_question, спрощено */
+  async submitQuestion(q) {
+    if (q.website) return newCode();   // поле-пастка: «прийнято», нічого не зберігаємо
+    const edrpou = String(q.edrpou || '').replace(/\D/g, '');
+    if (!/^\d{8}(\d{2})?$/.test(edrpou)) throw new Error('ЄДРПОУ - 8 цифр (код ФОП - 10)');
+    if (q.question.trim().length < 10) throw new Error('Питання надто коротке');
+    const sameDay = questions.filter((item) => item.edrpou === edrpou
+      && Date.now() - Date.parse(item.createdAt) < 24 * 3600 * 1000);
+    if (sameDay.length >= 10) throw new Error('Не більше 10 питань від одного закладу за добу');
+    const rule = rules.find((item) => item.package === (q.package || null)) || null;
+    const item = {
+      id: nextId++, trackCode: newCode(), createdAt: new Date().toISOString(),
+      facilityName: q.facilityName.trim(), edrpou, contactEmail: q.contactEmail.trim() || null,
+      package: q.package || null, topic: q.topic || null, question: q.question.trim(),
+      unitId: rule ? rule.unitId : units.find((unit) => unit.isDefault).id,
+      status: 'new', answer: null, answerRef: null, isPublic: false, answeredAt: null, draft: '', note: '',
+    };
+    questions.unshift(item);
+    return item.trackCode;
+  },
+
+  async questionStatus(code) {
+    const item = questions.find((question) => question.trackCode === code.trim());
+    if (!item) return null;
+    const { question, package: pkg, topic, status, answer, answerRef, createdAt, answeredAt } = item;
+    return { question, package: pkg, topic, status, answer, answerRef, createdAt, answeredAt };
+  },
+
   async signIn(email) {
     const member = staff.find((item) => item.email === email.trim().toLowerCase());
     if (!member) throw new Error('Демо: введіть як пошту admin, head або expert');

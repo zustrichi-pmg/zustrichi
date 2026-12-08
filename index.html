@@ -44,6 +44,8 @@
     <nav class="tabs" id="tabs">
       <button type="button" data-tab="answers" class="is-active">Відповіді</button>
       <button type="button" data-tab="meetings">Зустрічі</button>
+      <!-- Форма закладів: видно, коли ASK_ENABLED у js/config.js або адреса з ?ask / ?demo -->
+      <button type="button" data-tab="ask" id="tab-ask-button" hidden>Поставити питання</button>
     </nav>
 
     <!-- Вкладка «Відповіді»: фільтри ліворуч, картки праворуч -->
@@ -78,6 +80,79 @@
       <div class="answer-list" id="meeting-answers"></div>
     </section>
 
+    <!-- Вкладка «Поставити питання»: поведінка - js/ask.js -->
+    <section id="tab-ask" hidden>
+      <h2>Поставити питання</h2>
+      <p class="ask-lead">
+        Питання щодо укладення договорів на 2027 рік. Обліковий запис не потрібен: після надсилання
+        ви отримаєте код питання, за яким побачите відповідь.
+      </p>
+      <p class="ask-demo" id="ask-demo" hidden>
+        Демонстрація: питання нікуди не надсилається й зникне після оновлення сторінки.
+        Код 00000000-0000-4000-8000-000000000001 показує питання з відповіддю.
+      </p>
+
+      <div class="ask-layout">
+        <form class="ask-form" id="ask-form" novalidate>
+          <label>Назва закладу
+            <input id="ask-facility" maxlength="300" autocomplete="organization" required>
+          </label>
+          <div class="ask-row">
+            <label>Код ЄДРПОУ
+              <input id="ask-edrpou" inputmode="numeric" maxlength="12" placeholder="8 цифр" required>
+            </label>
+            <label>Пошта для відповіді <small>(за бажанням)</small>
+              <input id="ask-email" type="email" maxlength="200" autocomplete="email">
+            </label>
+          </div>
+          <div class="ask-row">
+            <label>Пакет
+              <select id="ask-package"><option value="">Не знаю / кілька пакетів</option></select>
+            </label>
+            <label>Тема
+              <select id="ask-topic"><option value="">Інше</option></select>
+            </label>
+          </div>
+          <label>Питання
+            <textarea id="ask-question" rows="6" maxlength="2000" required
+                      placeholder="Опишіть ситуацію закладу й що саме треба з'ясувати"></textarea>
+            <small class="ask-counter" id="ask-counter"></small>
+          </label>
+
+          <div class="ask-hint" id="ask-hint" hidden></div>
+
+          <!-- Поле-пастка для ботів: людина його не бачить. Заповнене - питання не зберігається. -->
+          <div class="ask-trap" aria-hidden="true">
+            <label>Сайт <input id="ask-website" tabindex="-1" autocomplete="off"></label>
+          </div>
+
+          <label class="ask-consent">
+            <input type="checkbox" id="ask-consent">
+            <span>
+              Погоджуюсь на обробку даних, наведених у формі, для відповіді на питання.
+              <em>Остаточний текст згоди - після рішення про запуск.</em>
+            </span>
+          </label>
+
+          <div class="ask-actions">
+            <button type="submit" class="button is-primary" id="ask-submit">Надіслати питання</button>
+            <span class="ask-message" id="ask-message" role="status"></span>
+          </div>
+          <div class="ask-receipt" id="ask-receipt" hidden></div>
+        </form>
+
+        <aside class="ask-side">
+          <form class="ask-check" id="ask-check">
+            <h4>Відповідь на ваше питання</h4>
+            <input id="ask-code" placeholder="Код питання" autocomplete="off" spellcheck="false">
+            <button type="submit" class="button">Перевірити</button>
+          </form>
+          <div class="ask-status" id="ask-status" hidden></div>
+          <div class="ask-my-codes" id="ask-my-codes" hidden></div>
+        </aside>
+      </div>
+    </section>
+
     <p class="footer">
       Відповіді зняті з транскрипту й чату зустрічей у Teams; дати звіряйте зі слайдами НСЗУ.
       Офіційні умови - у Порядку ПМГ на 2027 рік та оголошенні про укладення договорів.
@@ -87,8 +162,8 @@
   <noscript>Для пошуку відповідей увімкніть JavaScript.</noscript>
 
   <!-- Модулі пошуку (нормалізація тексту, основи слів): створюють PMG_SEARCH і PMG_FIND -->
-  <script src="vendor/pmg-search-norm.js?v=20261208a"></script>
-  <script src="vendor/pmg-code-search.js?v=20261208a"></script>
-  <script type="module" src="js/app.js?v=20261208a"></script>
+  <script src="vendor/pmg-search-norm.js?v=20261208b"></script>
+  <script src="vendor/pmg-code-search.js?v=20261208b"></script>
+  <script type="module" src="js/app.js?v=20261208b"></script>
 </body>
 </html>

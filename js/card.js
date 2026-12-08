@@ -4,9 +4,9 @@
  * Кнопки картки не мають власних обробників: вони позначені атрибутами
  * data-open / data-copy / data-link, а клік ловить один обробник на сторінці (app.js).
  */
-import { ANSWER_STATUS } from './data.js?v=20261208a';
-import { highlight } from './search.js?v=20261208a';
-import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208a';
+import { ANSWER_STATUS } from './data.js?v=20261208b';
+import { highlight } from './search.js?v=20261208b';
+import { escapeHtml, formatDate, packageLabel } from './util.js?v=20261208b';
 
 /** Рядок під позначкою: де й коли прозвучало питання. */
 function whereAsked(answer) {
