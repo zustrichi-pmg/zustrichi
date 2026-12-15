@@ -921,3 +921,36 @@ mark {
     overflow-x: auto;
   }
 }
+
+/* ---------- Вкладка «Офіційні відповіді» (js/official.js) ---------- */
+.official-lead { margin: 0 0 8px; color: var(--muted); }
+.official-draft {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4d6;
+  color: #7a5200;
+  font-weight: 600;
+}
+.official-tools { display: grid; gap: 10px; margin-bottom: 16px; }
+.official-tools input {
+  width: 100%;
+  max-width: 520px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.official-group { margin-bottom: 24px; }
+.official-group h3 { margin: 18px 0 6px; }
+.official-summary { margin: 0 0 10px; color: var(--muted); }
+.answer.official .badge { background: var(--brand); color: var(--on-brand); }
+.answer.official.is-open .badge { background: var(--pill); color: var(--muted); }
+.official-basis { margin: 8px 0 0; font-size: 0.9em; color: var(--muted); }
+.official-asked { margin-top: 6px; font-size: 0.9em; color: var(--muted); }
+
+@media (prefers-color-scheme: dark) {
+  .official-draft { background: #3a2e0c; color: #f3d48a; }
+}

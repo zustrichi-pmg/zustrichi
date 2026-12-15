@@ -7,18 +7,20 @@
  *   - розмітка сторінки - в index.html, тут лише заповнення блоків за їхніми id.
  *
  * Посилання на відповідь: …/#i-4-23 (зустріч 4, питання 23); на пошук: …/#q=підрядники;
+ * на офіційну відповідь: …/#o-P9-3, на вкладку офіційних відповідей: …/#official;
  * на форму питання: …/#ask; на стан питання закладу: …/#code=<код>.
  *
  * Форма питань закладів (вкладка «Поставити питання», js/ask.js) видна, коли ASK_ENABLED
  * у config.js, або за адресою з ?ask (справжня база) чи ?demo (демонстрація).
  */
-import { checkCode, initAsk } from './ask.js?v=20261208j';
-import { IS_DEMO } from './backend.js?v=20261208j';
-import { answerCard } from './card.js?v=20261208j';
-import { ASK_ENABLED } from './config.js?v=20261208j';
-import { loadSiteData } from './data.js?v=20261208j';
-import { createRanker, findAnswers, stemsOf } from './search.js?v=20261208j';
-import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261208j';
+import { checkCode, initAsk } from './ask.js?v=20261215a';
+import { IS_DEMO } from './backend.js?v=20261215a';
+import { answerCard } from './card.js?v=20261215a';
+import { ASK_ENABLED } from './config.js?v=20261215a';
+import { loadSiteData } from './data.js?v=20261215a';
+import { initOfficial, loadOfficial, openOfficial, renderOfficial } from './official.js?v=20261215a';
+import { createRanker, findAnswers, stemsOf } from './search.js?v=20261215a';
+import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261215a';
 
 const PAGE_SIZE = 40;          // скільки карток показати одразу й додавати кнопкою «Показати ще»
 const TOPICS_SHOWN = 10;       // решта тем і пакетів ховається під «ще N»
@@ -28,7 +30,7 @@ const SEARCH_DELAY_MS = 150;   // пауза після останньої лі�
 const element = (id) => document.getElementById(id);
 
 const state = {
-  tab: 'answers',        // 'answers' | 'meetings' | 'ask'
+  tab: 'answers',        // 'answers' | 'official' | 'meetings' | 'ask'
   query: '',
   package: '',
   topic: '',
@@ -43,6 +45,7 @@ const ASK_SHOWN = ASK_ENABLED || params.has('ask') || IS_DEMO;
 
 let site;     // дані сайту (data.js)
 let ranker;   // оцінювач схожості питань (search.js)
+let hasOfficial = false;   // чи є data/official.json (вкладка «Офіційні відповіді»)
 
 /* ---------- Підрахунки для фільтрів ---------- */
 
@@ -248,6 +251,7 @@ function renderStats() {
 function showTab(tab) {
   state.tab = tab;
   element('tab-answers').hidden = tab !== 'answers';
+  element('tab-official').hidden = tab !== 'official';
   element('tab-meetings').hidden = tab !== 'meetings';
   element('tab-ask').hidden = tab !== 'ask';
   element('tabs').querySelectorAll('button').forEach((button) => {
@@ -256,6 +260,7 @@ function showTab(tab) {
     button.setAttribute('aria-selected', String(isActive));
   });
   if (tab === 'answers') renderAnswers();
+  else if (tab === 'official') renderOfficial();
   else if (tab === 'meetings') renderMeeting();
 }
 
@@ -371,6 +376,11 @@ function applyAddress() {
   }
   if (hash.startsWith('i-')) {
     openAnswer(hash.slice(2));
+  } else if (hash.startsWith('o-') && hasOfficial) {
+    showTab('official');
+    openOfficial(hash.slice(2));
+  } else if (hash === 'official' && hasOfficial) {
+    showTab('official');
   } else if (ASK_SHOWN && hash === 'ask') {
     showTab('ask');
   } else if (ASK_SHOWN && hash.startsWith('code=')) {
@@ -391,6 +401,13 @@ async function start() {
     return;
   }
   ranker = createRanker(site.answers);
+
+  const official = await loadOfficial();
+  if (official && official.groups.length) {
+    hasOfficial = true;
+    initOfficial(official, site);
+    element('tab-official-button').hidden = false;
+  }
 
   element('search-package').insertAdjacentHTML('beforeend', packageCounts()
     .map(([name, count]) => `<option value="${escapeHtml(name)}">${escapeHtml(packageLabel(name))} (${count})</option>`)

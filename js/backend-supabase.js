@@ -12,8 +12,8 @@
  * Назви полів у базі - з підкресленням (unit_id), у коді сайту - злиті (unitId):
  * перетворення в одному місці, у функціях to…() нижче.
  */
-import { SUPABASE_KEY, SUPABASE_URL } from './config.js?v=20261208j';
-import { createClient } from './supabase-rest.js?v=20261208j';
+import { SUPABASE_KEY, SUPABASE_URL } from './config.js?v=20261215a';
+import { createClient } from './supabase-rest.js?v=20261215a';
 
 const client = createClient(SUPABASE_URL, SUPABASE_KEY);
 
