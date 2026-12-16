@@ -12,6 +12,8 @@
  *
  * Навігація: зліва зміст (теми згортаються, у темі - короткі назви питань), він липкий і позначає,
  * що зараз на екрані. До 980 px зміст згорнуто в кнопку над списком.
+ * Згортання: клік на питання ховає/показує відповідь, клік на назву теми - усю тему;
+ * перемикач «Лише питання / З відповідями» - усе разом. Перехід зі змісту розгортає потрібне.
  */
 import { normalize } from './search.js?v=20261215a';
 import { escapeHtml, formatDate } from './util.js?v=20261215a';
@@ -24,7 +26,8 @@ const STATUS = {
   open: 'Відповідь готується',
 };
 
-const state = { query: '', open: new Set() };   // open - розгорнуті теми змісту
+// open - розгорнуті теми змісту; folded - згорнуті картки (видно лише питання); foldedGroups - згорнуті теми списку
+const state = { query: '', open: new Set(), folded: new Set(), foldedGroups: new Set() };
 let data = null;
 let site = null;
 
@@ -67,16 +70,20 @@ function askedAt(issue) {
 function issueCard(issue) {
   const id = escapeHtml(issue.id);
   const isOpen = issue.status === 'open';
+  const folded = state.folded.has(issue.id);
   return `
-    <article class="answer official ${isOpen ? 'is-open' : ''}" id="o-${id}" data-official="${id}">
+    <article class="answer official ${isOpen ? 'is-open' : ''} ${folded ? 'is-folded' : ''}" id="o-${id}" data-official="${id}">
       <div class="answer-meta"><span class="badge">${STATUS[issue.status] || STATUS.nszu}</span></div>
-      <p class="answer-question">${escapeHtml(issue.q)}</p>
-      <p class="answer-text">${escapeHtml(issue.answer)}</p>
-      ${issue.basis ? `<p class="official-basis"><b>Підстава:</b> ${escapeHtml(issue.basis)}</p>` : ''}
-      ${askedAt(issue)}
-      <div class="answer-actions">
-        <button type="button" class="link-button" data-official-copy="${id}">Скопіювати відповідь</button>
-        <button type="button" class="link-button" data-official-link="${id}">Посилання</button>
+      <button type="button" class="official-fold answer-question" data-fold="${id}" aria-expanded="${!folded}"
+              title="Згорнути або розгорнути відповідь">${escapeHtml(issue.q)}</button>
+      <div class="official-body" ${folded ? 'hidden' : ''}>
+        <p class="answer-text">${escapeHtml(issue.answer)}</p>
+        ${issue.basis ? `<p class="official-basis"><b>Підстава:</b> ${escapeHtml(issue.basis)}</p>` : ''}
+        ${askedAt(issue)}
+        <div class="answer-actions">
+          <button type="button" class="link-button" data-official-copy="${id}">Скопіювати відповідь</button>
+          <button type="button" class="link-button" data-official-link="${id}">Посилання</button>
+        </div>
       </div>
     </article>`;
 }
@@ -135,11 +142,14 @@ function render() {
     if (!issues.length) return '';
     const code = escapeHtml(group.code);
     return `
-      <section class="official-group" id="og-${code}" data-group-section="${code}">
-        <h3>${escapeHtml(group.title)} <small>${issues.length}</small>
+      <section class="official-group ${state.foldedGroups.has(group.code) ? 'is-group-folded' : ''}" id="og-${code}" data-group-section="${code}">
+        <h3><button type="button" class="official-group-fold" data-fold-group="${code}"
+                    aria-expanded="${!state.foldedGroups.has(group.code)}">${escapeHtml(group.title)}</button> <small>${issues.length}</small>
           <button type="button" class="link-button official-to-toc" data-to-toc>↑ Зміст</button></h3>
-        ${group.summary && !words.length ? `<p class="official-summary">${escapeHtml(group.summary)}</p>` : ''}
-        ${issues.map(issueCard).join('')}
+        ${group.summary && !words.length && !state.foldedGroups.has(group.code) ? `<p class="official-summary">${escapeHtml(group.summary)}</p>` : ''}
+        <div class="official-group-body" ${state.foldedGroups.has(group.code) ? 'hidden' : ''}>
+          ${issues.map(issueCard).join('')}
+        </div>
       </section>`;
   }).join('');
   element('official-list').innerHTML = blocks || '<div class="empty">Нічого не знайдено. Спробуйте інші слова.</div>';
@@ -201,6 +211,45 @@ function jumpTo(target, flash) {
   }
 }
 
+/* ---------- Згортання: картка, тема, усе ---------- */
+
+function setCardFolded(id, folded) {
+  if (folded) state.folded.add(id); else state.folded.delete(id);
+  const card = element(`o-${id}`);
+  if (!card) return;
+  card.classList.toggle('is-folded', folded);
+  card.querySelector('.official-body').hidden = folded;
+  card.querySelector('[data-fold]').setAttribute('aria-expanded', String(!folded));
+}
+
+function setGroupFolded(code, folded) {
+  if (folded) state.foldedGroups.add(code); else state.foldedGroups.delete(code);
+  const section = element(`og-${code}`);
+  if (!section) return;
+  section.classList.toggle('is-group-folded', folded);
+  section.querySelector('.official-group-body').hidden = folded;
+  const summary = section.querySelector('.official-summary');
+  if (summary) summary.hidden = folded;
+  section.querySelector('[data-fold-group]').setAttribute('aria-expanded', String(!folded));
+}
+
+/** «Лише питання» - згорнути всі картки; «з відповідями» - розгорнути все. */
+function foldAll(folded) {
+  state.folded = new Set(folded ? data.groups.flatMap((group) => group.issues.map((issue) => issue.id)) : []);
+  state.foldedGroups = new Set();
+  render();
+  element('official-fold-all').querySelectorAll('[data-fold-all]').forEach((button) =>
+    button.setAttribute('aria-pressed', String((button.dataset.foldAll === 'questions') === folded)));
+}
+
+/** Перед переходом: тема й картка мають бути розгорнуті. */
+function unfoldFor(id) {
+  const card = element(`o-${id}`);
+  if (!card) return;
+  setGroupFolded(card.closest('[data-group-section]').dataset.groupSection, false);
+  setCardFolded(id, false);
+}
+
 function onTocClick(event) {
   const toggle = event.target.closest('[data-toggle]');
   const jump = event.target.closest('[data-jump]');
@@ -228,12 +277,14 @@ function onTocClick(event) {
   } else if (jump) {
     event.preventDefault();
     history.replaceState(null, '', `#o-${jump.dataset.jump}`);
+    unfoldFor(jump.dataset.jump);
     jumpTo(element(`o-${jump.dataset.jump}`), true);
   } else if (jumpGroup) {
     event.preventDefault();
     const code = jumpGroup.dataset.jumpGroup;
     // тема в змісті розгортається, щоб було видно її питання
     if (!state.open.has(code)) onTocClick({ target: jumpGroup.closest('[data-toc-group]').querySelector('[data-toggle]') });
+    setGroupFolded(code, false);
     jumpTo(element(`og-${code}`), false);
   }
 }
@@ -264,6 +315,8 @@ export function openOfficial(id) {
   element('official-search').value = '';
   const group = data.groups.find((item) => item.issues.some((issue) => issue.id === id));
   state.open.add(group.code);
+  state.folded.delete(id);
+  state.foldedGroups.delete(group.code);
   render();
   jumpTo(element(`o-${id}`), true);
   return true;
@@ -288,6 +341,10 @@ export function initOfficial(officialData, siteData) {
   element('official-draft').hidden = !data.draft;
 
   element('official-toc').addEventListener('click', onTocClick);
+  element('official-fold-all').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-fold-all]');
+    if (button) foldAll(button.dataset.foldAll === 'questions');
+  });
   let timer = null;
   element('official-search').addEventListener('input', () => {
     clearTimeout(timer);
@@ -298,6 +355,10 @@ export function initOfficial(officialData, siteData) {
     const link = event.target.closest('[data-official-link]');
     if (copy) copyWithFeedback(copy, findIssue(copy.dataset.officialCopy).answer);
     if (link) copyWithFeedback(link, `${location.href.split('#')[0]}#o-${link.dataset.officialLink}`);
+    const fold = event.target.closest('[data-fold]');
+    const foldGroup = event.target.closest('[data-fold-group]');
+    if (fold) setCardFolded(fold.dataset.fold, !state.folded.has(fold.dataset.fold));
+    if (foldGroup) setGroupFolded(foldGroup.dataset.foldGroup, !state.foldedGroups.has(foldGroup.dataset.foldGroup));
     if (event.target.closest('[data-to-toc]')) {
       setMobileToc(true);
       element('official-toc').scrollIntoView({ block: 'start' });
