@@ -8,7 +8,10 @@
  * keys - питання зустрічей, з яких зведено типове питання. Кнопка біля ключа відкриває
  * відповідь у вкладці «Відповіді» (якщо вона там є: проєкти відділу на сайт не йдуть).
  *
- * Посилання на типове питання: …/#o-P9-3.
+ * Посилання на типове питання: …/#o-P9-3, на тему: …/#og-P9.
+ *
+ * Навігація: зліва зміст (теми згортаються, у темі - короткі назви питань), він липкий і позначає,
+ * що зараз на екрані. До 980 px зміст згорнуто в кнопку над списком.
  */
 import { normalize } from './search.js?v=20261215a';
 import { escapeHtml, formatDate } from './util.js?v=20261215a';
@@ -21,7 +24,7 @@ const STATUS = {
   open: 'Відповідь готується',
 };
 
-const state = { group: '', query: '' };
+const state = { query: '', open: new Set() };   // open - розгорнуті теми змісту
 let data = null;
 let site = null;
 
@@ -78,29 +81,161 @@ function issueCard(issue) {
     </article>`;
 }
 
+/** Коротка назва питання для змісту: до ~100 знаків, по межі слова. */
+function shortTitle(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= 100) return clean;
+  const cut = clean.slice(0, 100);
+  return cut.slice(0, cut.lastIndexOf(' ') > 60 ? cut.lastIndexOf(' ') : 100).replace(/[,;:(\s]+$/, '') + '…';
+}
+
+/** Зміст: теми (згортаються) і питання в них. Показує лише те, що лишилось після пошуку. */
+function renderToc(groups, matches, words) {
+  const total = groups.reduce((sum, group) => sum + group.issues.filter(matches).length, 0);
+  const items = groups.map((group) => {
+    const issues = group.issues.filter(matches);
+    if (!issues.length) return '';
+    const code = escapeHtml(group.code);
+    const isOpen = words.length > 0 || state.open.has(group.code);
+    return `
+      <li class="toc-group ${isOpen ? 'is-open' : ''}" data-toc-group="${code}">
+        <div class="toc-head">
+          <button type="button" class="toc-toggle" data-toggle="${code}" aria-expanded="${isOpen}"
+                  aria-label="${isOpen ? 'Згорнути' : 'Розгорнути'} тему"></button>
+          <a href="#og-${code}" class="toc-title" data-jump-group="${code}">${escapeHtml(group.title)}</a>
+          <span class="toc-count">${issues.length}</span>
+        </div>
+        <ol class="toc-issues" ${isOpen ? '' : 'hidden'}>
+          ${issues.map((issue) => `<li><a href="#o-${escapeHtml(issue.id)}" data-jump="${escapeHtml(issue.id)}"
+              class="${issue.status === 'open' ? 'is-open-issue' : ''}">${escapeHtml(shortTitle(issue.q))}</a></li>`).join('')}
+        </ol>
+      </li>`;
+  }).join('');
+  element('official-toc').innerHTML = `
+    <button type="button" class="toc-mobile-toggle" data-toc-mobile aria-expanded="false">
+      Зміст: ${total} ${total % 10 === 1 && total % 100 !== 11 ? 'питання' : [2, 3, 4].includes(total % 10) && ![12, 13, 14].includes(total % 100) ? 'питання' : 'питань'} за темами</button>
+    <div class="toc-body">
+      <div class="toc-tools">
+        <button type="button" class="link-button" data-toc-all="open">Розгорнути все</button>
+        <button type="button" class="link-button" data-toc-all="close">Згорнути все</button>
+      </div>
+      <ol class="toc-groups">${items || '<li class="toc-empty">Нічого не знайдено</li>'}</ol>
+    </div>`;
+}
+
 function render() {
   const groups = data.groups;
   const words = normalize(state.query).split(/\s+/).filter((word) => word.length > 1);
-  const matches = (issue) => (!state.group || issue.group === state.group)
-    && words.every((word) => issue.searchText.includes(word));
+  const matches = (issue) => words.every((word) => issue.searchText.includes(word));
 
-  element('official-groups').innerHTML = groups.map((group) => {
-    const isActive = state.group === group.code;
-    return `<button type="button" class="chip ${isActive ? 'is-active' : ''}" aria-pressed="${isActive}" data-group="${escapeHtml(group.code)}">
-              ${escapeHtml(group.title)}<small>${group.issues.length}</small></button>`;
-  }).join('');
+  renderToc(groups, matches, words);
 
   const blocks = groups.map((group) => {
     const issues = group.issues.filter(matches);
     if (!issues.length) return '';
+    const code = escapeHtml(group.code);
     return `
-      <section class="official-group">
-        <h3>${escapeHtml(group.title)}</h3>
+      <section class="official-group" id="og-${code}" data-group-section="${code}">
+        <h3>${escapeHtml(group.title)} <small>${issues.length}</small>
+          <button type="button" class="link-button official-to-toc" data-to-toc>↑ Зміст</button></h3>
         ${group.summary && !words.length ? `<p class="official-summary">${escapeHtml(group.summary)}</p>` : ''}
         ${issues.map(issueCard).join('')}
       </section>`;
   }).join('');
   element('official-list').innerHTML = blocks || '<div class="empty">Нічого не знайдено. Спробуйте інші слова.</div>';
+  observeCurrent();
+}
+
+/* ---------- Навігація: перехід, поточне місце, мобільний зміст ---------- */
+
+let observer = null;
+
+/** Позначає в змісті тему й питання, які зараз на екрані. */
+function markCurrent(id) {
+  const toc = element('official-toc');
+  toc.querySelectorAll('.is-current').forEach((node) => node.classList.remove('is-current'));
+  const card = element(`o-${id}`);
+  if (!card) return;
+  const groupCode = card.closest('[data-group-section]').dataset.groupSection;
+  const group = toc.querySelector(`[data-toc-group="${CSS.escape(groupCode)}"]`);
+  if (group) group.classList.add('is-current');
+  const link = toc.querySelector(`[data-jump="${CSS.escape(id)}"]`);
+  if (link && !link.closest('[hidden]')) {
+    link.classList.add('is-current');
+    // тримати поточне питання видимим у змісті, не рухаючи сторінку
+    const body = toc.querySelector('.toc-body');
+    const top = link.offsetTop - body.offsetTop;
+    if (top < body.scrollTop || top > body.scrollTop + body.clientHeight - 40) body.scrollTop = top - body.clientHeight / 3;
+  }
+}
+
+function observeCurrent() {
+  if (observer) observer.disconnect();
+  if (!('IntersectionObserver' in window)) return;
+  const visible = new Map();
+  observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.set(entry.target.dataset.official, entry.boundingClientRect.top);
+      else visible.delete(entry.target.dataset.official);
+    }
+    const first = [...visible.entries()].sort((a, b) => a[1] - b[1])[0];
+    if (first) markCurrent(first[0]);
+  }, { rootMargin: '-20% 0px -60% 0px' });
+  element('official-list').querySelectorAll('[data-official]').forEach((card) => observer.observe(card));
+}
+
+function setMobileToc(open) {
+  const toc = element('official-toc');
+  toc.classList.toggle('is-mobile-open', open);
+  const toggle = toc.querySelector('[data-toc-mobile]');
+  if (toggle) toggle.setAttribute('aria-expanded', String(open));
+}
+
+function jumpTo(target, flash) {
+  if (!target) return;
+  setMobileToc(false);
+  target.scrollIntoView({ block: 'start' });   // без анімації: стрибок через десятки тисяч пікселів
+  if (flash) {
+    target.classList.add('is-flash');
+    setTimeout(() => target.classList.remove('is-flash'), 2000);
+  }
+}
+
+function onTocClick(event) {
+  const toggle = event.target.closest('[data-toggle]');
+  const jump = event.target.closest('[data-jump]');
+  const jumpGroup = event.target.closest('[data-jump-group]');
+  const all = event.target.closest('[data-toc-all]');
+  const mobile = event.target.closest('[data-toc-mobile]');
+  if (mobile) {
+    setMobileToc(!element('official-toc').classList.contains('is-mobile-open'));
+  } else if (toggle) {
+    const code = toggle.dataset.toggle;
+    if (state.open.has(code)) state.open.delete(code); else state.open.add(code);
+    const group = toggle.closest('[data-toc-group]');
+    const isOpen = state.open.has(code);
+    group.classList.toggle('is-open', isOpen);
+    group.querySelector('.toc-issues').hidden = !isOpen;
+    toggle.setAttribute('aria-expanded', String(isOpen));
+  } else if (all) {
+    const open = all.dataset.tocAll === 'open';
+    state.open = new Set(open ? data.groups.map((group) => group.code) : []);
+    element('official-toc').querySelectorAll('[data-toc-group]').forEach((group) => {
+      group.classList.toggle('is-open', open);
+      group.querySelector('.toc-issues').hidden = !open;
+      group.querySelector('[data-toggle]').setAttribute('aria-expanded', String(open));
+    });
+  } else if (jump) {
+    event.preventDefault();
+    history.replaceState(null, '', `#o-${jump.dataset.jump}`);
+    jumpTo(element(`o-${jump.dataset.jump}`), true);
+  } else if (jumpGroup) {
+    event.preventDefault();
+    const code = jumpGroup.dataset.jumpGroup;
+    // тема в змісті розгортається, щоб було видно її питання
+    if (!state.open.has(code)) onTocClick({ target: jumpGroup.closest('[data-toc-group]').querySelector('[data-toggle]') });
+    jumpTo(element(`og-${code}`), false);
+  }
 }
 
 function findIssue(id) {
@@ -125,16 +260,12 @@ async function copyWithFeedback(button, text) {
 /** Відкриває типове питання за id (з адреси #o-…): скидає фільтри й прокручує до нього. */
 export function openOfficial(id) {
   if (!data || !findIssue(id)) return false;
-  state.group = '';
   state.query = '';
   element('official-search').value = '';
+  const group = data.groups.find((item) => item.issues.some((issue) => issue.id === id));
+  state.open.add(group.code);
   render();
-  const card = element(`o-${id}`);
-  if (card) {
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.classList.add('is-flash');
-    setTimeout(() => card.classList.remove('is-flash'), 2500);
-  }
+  jumpTo(element(`o-${id}`), true);
   return true;
 }
 
@@ -156,12 +287,7 @@ export function initOfficial(officialData, siteData) {
     + `щодо укладення договорів на 2027 рік, за темами. Стан на ${formatDate(data.updated)}.`;
   element('official-draft').hidden = !data.draft;
 
-  element('official-groups').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-group]');
-    if (!button) return;
-    state.group = state.group === button.dataset.group ? '' : button.dataset.group;
-    render();
-  });
+  element('official-toc').addEventListener('click', onTocClick);
   let timer = null;
   element('official-search').addEventListener('input', () => {
     clearTimeout(timer);
@@ -172,5 +298,9 @@ export function initOfficial(officialData, siteData) {
     const link = event.target.closest('[data-official-link]');
     if (copy) copyWithFeedback(copy, findIssue(copy.dataset.officialCopy).answer);
     if (link) copyWithFeedback(link, `${location.href.split('#')[0]}#o-${link.dataset.officialLink}`);
+    if (event.target.closest('[data-to-toc]')) {
+      setMobileToc(true);
+      element('official-toc').scrollIntoView({ block: 'start' });
+    }
   });
 }
