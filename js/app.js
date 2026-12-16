@@ -32,9 +32,10 @@ const element = (id) => document.getElementById(id);
 const state = {
   tab: 'answers',        // 'answers' | 'official' | 'meetings' | 'ask'
   query: '',
-  package: '',
-  topic: '',
-  meeting: '',           // номер зустрічі рядком; '' - усі
+  // Фільтри - набори значень: у межах групи «або», між групами «і». Порожній набір - усі.
+  package: new Set(),
+  topic: new Set(),
+  meeting: new Set(),    // номери зустрічей рядками
   limit: PAGE_SIZE,
   expanded: new Set(),   // які переліки фільтрів розгорнуто ('topic', 'package')
   shownMeeting: null,    // зустріч, відкрита на вкладці «Зустрічі»
@@ -67,11 +68,14 @@ const meetingCounts = () => countBy((answer) => [answer.meeting]).sort((a, b) =>
 /* ---------- Вкладка «Відповіді» ---------- */
 
 function matchesFilters(answer) {
-  if (state.package && !answer.packages.includes(state.package)) return false;
-  if (state.topic && answer.topic !== state.topic) return false;
-  if (state.meeting && String(answer.meeting) !== state.meeting) return false;
+  if (state.package.size && !answer.packages.some((name) => state.package.has(name))) return false;
+  if (state.topic.size && !state.topic.has(answer.topic)) return false;
+  if (state.meeting.size && !state.meeting.has(String(answer.meeting))) return false;
   return true;
 }
+
+/** Один вибраний пакет - для пошуку за схожістю (там лише один пакет); кілька - ''. */
+const singlePackage = () => (state.package.size === 1 ? [...state.package][0] : '');
 
 /** Схожі питання з інших зустрічей - для згорнутого блоку внизу картки. */
 const relatedCache = new Map();
@@ -101,7 +105,7 @@ function relatedTo(answer) {
 function renderChips(containerId, stateKey, options, visible = 0) {
   const isExpanded = state.expanded.has(stateKey);
   const buttons = options.map(([value, label, count], index) => {
-    const isActive = state[stateKey] === String(value);
+    const isActive = state[stateKey].has(String(value));
     const isHidden = visible && !isExpanded && index >= visible && !isActive;
     if (isHidden) return '';
     return `<button type="button" class="chip ${isActive ? 'is-active' : ''}" aria-pressed="${isActive}" data-value="${escapeHtml(value)}">
@@ -119,7 +123,8 @@ function renderChips(containerId, stateKey, options, visible = 0) {
   container.querySelectorAll('[data-value]').forEach((button) => {
     button.addEventListener('click', () => {
       const value = button.dataset.value;
-      state[stateKey] = state[stateKey] === value ? '' : value;   // повторний клік знімає фільтр
+      // Клік додає значення до вибраних, повторний - знімає; можна вибрати кілька
+      if (state[stateKey].has(value)) state[stateKey].delete(value); else state[stateKey].add(value);
       state.limit = PAGE_SIZE;
       renderAnswers();
     });
@@ -142,7 +147,7 @@ function renderFilters() {
   }));
   renderChips('filter-package', 'package',
     packageCounts().map(([name, count]) => [name, packageLabel(name), count]), PACKAGES_SHOWN);
-  element('search-package').value = state.package;
+  element('search-package').value = singlePackage();
 }
 
 function renderAnswers() {
@@ -153,7 +158,7 @@ function renderAnswers() {
   let stems = null;
   const query = state.query.trim();
   if (query) {
-    let result = findAnswers(list, query, ranker, state.package);
+    let result = findAnswers(list, query, ranker, singlePackage());
     // Вибрані тема, зустріч чи пакет могли сховати відповідь: тоді шукаємо в усіх і кажемо про це
     const filtered = list.length !== site.answers.length;
     if (!result.found.length && filtered) {
@@ -168,6 +173,8 @@ function renderAnswers() {
     stems = result.stems;
   }
 
+  reportList = list;
+  updateReportBar();
   const shown = list.slice(0, state.limit);
   const hasMore = list.length > shown.length;
 
@@ -191,6 +198,84 @@ function renderAnswers() {
       renderAnswers();
     });
   }
+}
+
+/* ---------- Звіт .docx за відібраним (vendor/pmg-docx.js) ---------- */
+
+let reportList = [];   // усе, що відібрано фільтрами й пошуком (не лише показане на сторінці)
+
+function filterSummary() {
+  const parts = [];
+  if (state.topic.size) parts.push(`теми: ${[...state.topic].join('; ')}`);
+  if (state.meeting.size) {
+    parts.push('зустрічі: ' + [...state.meeting].sort((a, b) => a - b).map((n) => {
+      const meeting = site.meetings.find((item) => String(item.n) === n);
+      return `№ ${n}${meeting ? ` (${formatDate(meeting.date)})` : ''}`;
+    }).join(', '));
+  }
+  if (state.package.size) parts.push('пакети: ' + [...state.package].sort(comparePackages).map(packageLabel).join(', '));
+  if (state.query.trim()) parts.push(`пошук: «${state.query.trim()}»`);
+  return parts.length ? `Відібрано - ${parts.join('; ')}.` : 'Усі відповіді, без фільтрів.';
+}
+
+function updateReportBar() {
+  const n = reportList.length;
+  const button = element('report-go');
+  button.disabled = !n;
+  button.textContent = `⬇ Звіт .docx: ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'відповідь'
+    : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'відповіді' : 'відповідей'}`;
+}
+
+function reportBlocks(list) {
+  const withFacility = element('report-facility').checked;
+  const withExplain = element('report-explain').checked;
+  const byTopic = element('report-topics').checked;
+  const sorted = [...list].sort((a, b) => a.order - b.order);
+  const blocks = [
+    { style: 'title', text: 'Питання закладів охорони здоров\'я і відповіді НСЗУ на зустрічах' },
+    { style: 'note', text: `Зустрічі щодо укладення договорів на 2027 рік. ${filterSummary()} Відповідей: ${list.length}. `
+      + `Сформовано ${formatDate(new Date().toISOString().slice(0, 10))}.` },
+  ];
+  const item = (answer, number) => {
+    const meta = [`Зустріч № ${answer.meeting}, ${formatDate(answer.date)}${answer.time ? `, ${answer.time}` : ''}`,
+      answer.askedInChat ? 'чат' : 'голосом'];
+    if (withFacility && answer.facility) meta.push(answer.facility);
+    if (answer.packages.length) meta.push(answer.packages.map(packageLabel).join(', '));
+    blocks.push({ style: 'h2', text: `${number}. ${answer.question}` });
+    blocks.push({ style: 'note', text: meta.join(' · ') });
+    blocks.push({ style: 'p', indent: true, text: answer.answer });
+    const explain = answer.explanation;
+    if (withExplain && explain && (explain.text || (explain.refs || []).length)) {
+      const refs = (explain.refs || []).map((ref) => ref.t).filter(Boolean);
+      blocks.push({ style: 'p', indent: true, runs: [{ text: 'Роз\'яснення. ', bold: true },
+        { text: [explain.text, refs.length ? `Джерела: ${refs.join('; ')}.` : ''].filter(Boolean).join(' ') }] });
+    }
+  };
+  const topics = [...new Set(sorted.map((answer) => answer.topic))];
+  if (byTopic && topics.length > 1) {
+    topics.sort((a, b) => a.localeCompare(b, 'uk')).forEach((topic, ti) => {
+      const inTopic = sorted.filter((answer) => answer.topic === topic);
+      blocks.push({ style: 'h1', text: `${ti + 1}. ${topic} (${inTopic.length})` });
+      inTopic.forEach((answer, i) => item(answer, `${ti + 1}.${i + 1}`));
+    });
+  } else {
+    sorted.forEach((answer, i) => item(answer, i + 1));
+  }
+  blocks.push({ style: 'note', text: `Джерело: ${location.href.split('#')[0]}` });
+  return blocks;
+}
+
+function downloadReport() {
+  if (!reportList.length || !window.PMG_DOCX) return;
+  const tag = [...state.package].sort(comparePackages).map((name) => `p${name}`)
+    .concat([...state.meeting].map((n) => `z${n}`)).join('-').replace(/[^0-9A-Za-zА-Яа-яІіЇїЄєҐґ-]+/g, '');
+  const name = window.PMG_DOCX.download({
+    filename: 'vidpovidi_zustrichi_2027' + (tag ? `_${tag.slice(0, 60)}` : ''),
+    blocks: reportBlocks(reportList),
+  });
+  const button = element('report-go');
+  button.textContent = `Збережено: ${name}`;
+  setTimeout(updateReportBar, 3000);
 }
 
 /* ---------- Вкладка «Зустрічі» ---------- */
@@ -265,7 +350,7 @@ function showTab(tab) {
 }
 
 function resetFilters() {
-  Object.assign(state, { query: '', package: '', topic: '', meeting: '', limit: PAGE_SIZE });
+  Object.assign(state, { query: '', package: new Set(), topic: new Set(), meeting: new Set(), limit: PAGE_SIZE });
   element('search-text').value = '';
 }
 
@@ -347,7 +432,8 @@ function bindEvents() {
     search();
   });
   element('search-package').addEventListener('change', () => {
-    state.package = element('search-package').value;
+    const value = element('search-package').value;
+    state.package = new Set(value ? [value] : []);
     state.limit = PAGE_SIZE;
     showTab('answers');
   });
@@ -358,6 +444,8 @@ function bindEvents() {
     });
   });
 
+  element('report-go').addEventListener('click', downloadReport);
+  element('report-bar').addEventListener('change', updateReportBar);
   element('reset-filters').addEventListener('click', () => {
     resetFilters();
     renderAnswers();

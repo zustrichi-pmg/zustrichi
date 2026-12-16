@@ -12,7 +12,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Зустрічі НСЗУ із закладами: питання й відповіді - контрактування 2027</title>
   <meta name="description" content="Питання закладів охорони здоров'я і відповіді НСЗУ на зустрічах щодо укладення договорів на 2027 рік.">
-  <link rel="stylesheet" href="css/site.css?v=20261216d">
+  <link rel="stylesheet" href="css/site.css?v=20261216e">
 </head>
 <body>
 
@@ -61,7 +61,8 @@
       <h2>Відповіді</h2>
       <div class="answers-layout">
         <aside class="filters">
-          <p class="filters-note">Число на кнопці - скільки відповідей у цьому розділі.</p>
+          <p class="filters-note">Число на кнопці - скільки відповідей у цьому розділі. Можна вибрати кілька
+            значень: у межах групи - будь-яке з них, між групами - усі умови разом.</p>
           <div><h4>Тема</h4><div class="chips" id="filter-topic"></div></div>
           <div><h4>Зустріч</h4><div class="chips" id="filter-meeting"></div></div>
           <div><h4>Пакет</h4><div class="chips" id="filter-package"></div></div>
@@ -71,6 +72,13 @@
             <span id="result-count" role="status" aria-live="polite"></span>
             <span class="result-note" id="result-note"></span>
             <button type="button" class="link-button" id="reset-filters">Скинути фільтри</button>
+          </div>
+          <div class="report-bar" id="report-bar">
+            <button type="button" class="button" id="report-go" disabled>⬇ Звіт .docx</button>
+            <label><input type="checkbox" id="report-topics" checked> за темами</label>
+            <label><input type="checkbox" id="report-facility" checked> з назвами закладів</label>
+            <label><input type="checkbox" id="report-explain" checked> з роз'ясненнями</label>
+            <span class="report-note">у звіт іде все відібране фільтрами й пошуком</span>
           </div>
           <div class="answer-list" id="answer-list">
             <div class="empty">Завантаження…</div>
@@ -218,6 +226,6 @@
   <script src="vendor/pmg-code-search.js?v=20261215a"></script>
   <script src="vendor/pmg-xlsx.js?v=20261216a"></script>
   <script src="vendor/pmg-docx.js?v=20261216a"></script>
-  <script type="module" src="js/app.js?v=20261216e"></script>
+  <script type="module" src="js/app.js?v=20261216f"></script>
 </body>
 </html>
