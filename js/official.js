@@ -333,6 +333,8 @@ export function renderOfficial() {
 export function initOfficial(officialData, siteData) {
   data = officialData;
   site = siteData;
+  // За замовчуванням видно лише питання: відповідь розгортає клік на питання
+  state.folded = new Set(data.groups.flatMap((group) => group.issues.map((issue) => issue.id)));
   const total = data.groups.reduce((sum, group) => sum + group.issues.length, 0);
   const word = total % 10 === 1 && total % 100 !== 11 ? 'типове питання'
     : [2, 3, 4].includes(total % 10) && ![12, 13, 14].includes(total % 100) ? 'типові питання' : 'типових питань';
