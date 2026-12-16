@@ -13,7 +13,8 @@
  * Навігація: зліва зміст (теми згортаються, у темі - короткі назви питань), він липкий і позначає,
  * що зараз на екрані. До 980 px зміст згорнуто в кнопку над списком.
  * Згортання: клік на питання ховає/показує відповідь, клік на назву теми - усю тему;
- * перемикач «Лише питання / З відповідями» - усе разом. Перехід зі змісту розгортає потрібне.
+ * перемикач «Лише питання / З відповідями / Згорнути все» - усе разом. Перехід зі змісту розгортає потрібне.
+ * «Документ за напрямами» - вибрані теми одним .docx (vendor/pmg-docx.js на ZIP з vendor/pmg-xlsx.js).
  */
 import { normalize } from './search.js?v=20261215a';
 import { escapeHtml, formatDate } from './util.js?v=20261215a';
@@ -233,13 +234,100 @@ function setGroupFolded(code, folded) {
   section.querySelector('[data-fold-group]').setAttribute('aria-expanded', String(!folded));
 }
 
-/** «Лише питання» - згорнути всі картки; «з відповідями» - розгорнути все. */
-function foldAll(folded) {
-  state.folded = new Set(folded ? data.groups.flatMap((group) => group.issues.map((issue) => issue.id)) : []);
-  state.foldedGroups = new Set();
+/** answers - розгорнути все; questions - лише питання; all - «Згорнути все»: лише назви тем, зміст теж згорнуто. */
+function foldAll(mode) {
+  state.folded = new Set(mode === 'answers' ? [] : data.groups.flatMap((group) => group.issues.map((issue) => issue.id)));
+  state.foldedGroups = new Set(mode === 'all' ? data.groups.map((group) => group.code) : []);
+  if (mode === 'all') state.open = new Set();
   render();
   element('official-fold-all').querySelectorAll('[data-fold-all]').forEach((button) =>
-    button.setAttribute('aria-pressed', String((button.dataset.foldAll === 'questions') === folded)));
+    button.setAttribute('aria-pressed', String(button.dataset.foldAll === mode)));
+  if (mode === 'all') element('tab-official').scrollIntoView({ block: 'start' });
+}
+
+/* ---------- Документ за вибраними напрямами (.docx, vendor/pmg-docx.js) ---------- */
+const exportState = { groups: new Set() };
+
+function exportIssues() {
+  const words = normalize(state.query).split(/\s+/).filter((word) => word.length > 1);
+  const onlyNow = element('official-exp-filter').checked;
+  return data.groups.filter((group) => exportState.groups.has(group.code))
+    .flatMap((group) => group.issues)
+    .filter((issue) => !onlyNow || words.every((word) => issue.searchText.includes(word)));
+}
+
+function renderExport() {
+  element('official-exp-groups').innerHTML = data.groups.map((group) =>
+    `<label><input type="checkbox" data-exp-group="${escapeHtml(group.code)}"${exportState.groups.has(group.code) ? ' checked' : ''}>
+      <span>${escapeHtml(group.title)} <small>${group.issues.length}</small></span></label>`).join('');
+  updateExportInfo();
+}
+
+function updateExportInfo() {
+  const count = exportIssues().length;
+  element('official-exp-info').textContent = exportState.groups.size
+    ? `Напрямів: ${exportState.groups.size}, питань у документі: ${count}`
+    : 'Позначте хоча б один напрям';
+  element('official-exp-go').disabled = !count;
+  element('official-exp-basis').disabled = !element('official-exp-answers').checked;
+}
+
+function exportBlocks(list) {
+  const withAnswers = element('official-exp-answers').checked;
+  const withBasis = withAnswers && element('official-exp-basis').checked;
+  const groups = data.groups.filter((group) => list.some((issue) => issue.group === group.code));
+  const blocks = [
+    { style: 'title', text: withAnswers ? 'Відповіді НСЗУ на типові питання закладів охорони здоров\'я' : 'Типові питання закладів охорони здоров\'я' },
+    { style: 'note', text: `Зустрічі щодо укладення договорів на 2027 рік. Стан на ${formatDate(data.updated)}. `
+      + `Напрямів: ${groups.length}, питань: ${list.length}.${data.draft ? ' Проєкт: відповіді ще не погоджені й можуть змінитися.' : ''}` },
+  ];
+  if (groups.length > 1) {
+    blocks.push({ style: 'h2', text: 'Напрями' });
+    groups.forEach((group, gi) => blocks.push({ style: 'p', text: `${gi + 1}. ${group.title}` }));
+  }
+  groups.forEach((group, gi) => {
+    blocks.push({ style: 'h1', text: `${gi + 1}. ${group.title}` });
+    list.filter((issue) => issue.group === group.code).forEach((issue, qi) => {
+      blocks.push({ style: 'h2', text: `${gi + 1}.${qi + 1}. ${issue.q}` });
+      if (!withAnswers) return;
+      if (issue.status === 'open') blocks.push({ style: 'note', text: STATUS.open });
+      blocks.push({ style: 'p', indent: true, text: issue.answer });
+      if (withBasis && issue.basis) blocks.push({ style: 'p', indent: true, runs: [{ text: 'Підстава. ', bold: true }, { text: issue.basis }] });
+    });
+  });
+  blocks.push({ style: 'note', text: `Джерело: ${location.href.split('#')[0]}#official` });
+  return blocks;
+}
+
+function initExport() {
+  const box = element('official-export');
+  box.addEventListener('change', (event) => {
+    const input = event.target.closest('[data-exp-group]');
+    if (input) {
+      if (input.checked) exportState.groups.add(input.dataset.expGroup);
+      else exportState.groups.delete(input.dataset.expGroup);
+    }
+    updateExportInfo();
+  });
+  box.addEventListener('click', (event) => {
+    const all = event.target.closest('[data-exp-all]');
+    if (all) {
+      exportState.groups = new Set(all.dataset.expAll === '1' ? data.groups.map((group) => group.code) : []);
+      renderExport();
+    }
+  });
+  element('official-exp-go').addEventListener('click', () => {
+    const list = exportIssues();
+    if (!list.length || !window.PMG_DOCX) return;
+    const codes = data.groups.filter((group) => exportState.groups.has(group.code)).map((group) => group.code);
+    const name = window.PMG_DOCX.download({
+      filename: 'vidpovidi_NSZU_2027_' + (codes.length === data.groups.length ? 'usi' : codes.join('-')),
+      blocks: exportBlocks(list),
+    });
+    element('official-exp-info').textContent = `Збережено: ${name}`;
+    setTimeout(updateExportInfo, 4000);
+  });
+  renderExport();
 }
 
 /** Перед переходом: тема й картка мають бути розгорнуті. */
@@ -343,14 +431,15 @@ export function initOfficial(officialData, siteData) {
   element('official-draft').hidden = !data.draft;
 
   element('official-toc').addEventListener('click', onTocClick);
+  initExport();
   element('official-fold-all').addEventListener('click', (event) => {
     const button = event.target.closest('[data-fold-all]');
-    if (button) foldAll(button.dataset.foldAll === 'questions');
+    if (button) foldAll(button.dataset.foldAll);
   });
   let timer = null;
   element('official-search').addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { state.query = element('official-search').value; render(); }, 150);
+    timer = setTimeout(() => { state.query = element('official-search').value; render(); updateExportInfo(); }, 150);
   });
   element('official-list').addEventListener('click', (event) => {
     const copy = event.target.closest('[data-official-copy]');
@@ -360,7 +449,10 @@ export function initOfficial(officialData, siteData) {
     const fold = event.target.closest('[data-fold]');
     const foldGroup = event.target.closest('[data-fold-group]');
     if (fold) setCardFolded(fold.dataset.fold, !state.folded.has(fold.dataset.fold));
-    if (foldGroup) setGroupFolded(foldGroup.dataset.foldGroup, !state.foldedGroups.has(foldGroup.dataset.foldGroup));
+    if (foldGroup) {
+      setGroupFolded(foldGroup.dataset.foldGroup, !state.foldedGroups.has(foldGroup.dataset.foldGroup));
+      element('official-fold-all').querySelector('[data-fold-all="all"]').setAttribute('aria-pressed', 'false');
+    }
     if (event.target.closest('[data-to-toc]')) {
       setMobileToc(true);
       element('official-toc').scrollIntoView({ block: 'start' });

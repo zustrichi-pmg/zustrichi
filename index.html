@@ -12,7 +12,7 @@
   <meta name="referrer" content="no-referrer">
   <title>Зустрічі НСЗУ із закладами: питання й відповіді - контрактування 2027</title>
   <meta name="description" content="Питання закладів охорони здоров'я і відповіді НСЗУ на зустрічах щодо укладення договорів на 2027 рік.">
-  <link rel="stylesheet" href="css/site.css?v=20261216b">
+  <link rel="stylesheet" href="css/site.css?v=20261216c">
 </head>
 <body>
 
@@ -92,7 +92,27 @@
         <div class="official-fold-all" id="official-fold-all" role="group" aria-label="Вигляд списку">
           <button type="button" data-fold-all="answers" aria-pressed="false">Питання з відповідями</button>
           <button type="button" data-fold-all="questions" aria-pressed="true">Лише питання</button>
+          <button type="button" data-fold-all="all" aria-pressed="false" title="Згорнути всі теми: видно лише їхні назви">Згорнути все</button>
         </div>
+        <details class="official-export" id="official-export">
+          <summary>⬇ Завантажити відповіді за напрямами (.docx)</summary>
+          <div class="official-export-body">
+            <div class="official-export-tools">
+              <button type="button" class="link-button" data-exp-all="1">Вибрати всі</button>
+              <button type="button" class="link-button" data-exp-all="0">Зняти всі</button>
+            </div>
+            <div class="official-export-groups" id="official-exp-groups"></div>
+            <div class="official-export-opts">
+              <label><input type="checkbox" id="official-exp-answers" checked> з відповідями</label>
+              <label><input type="checkbox" id="official-exp-basis" checked> з підставами</label>
+              <label><input type="checkbox" id="official-exp-filter"> лише знайдене пошуком</label>
+            </div>
+            <div class="official-export-go">
+              <button type="button" class="button" id="official-exp-go">Завантажити .docx</button>
+              <span id="official-exp-info"></span>
+            </div>
+          </div>
+        </details>
       </div>
       <div class="official-layout">
         <nav class="official-toc" id="official-toc" aria-label="Зміст офіційних відповідей"></nav>
@@ -196,6 +216,8 @@
   <!-- Модулі пошуку (нормалізація тексту, основи слів): створюють PMG_SEARCH і PMG_FIND -->
   <script src="vendor/pmg-search-norm.js?v=20261215a"></script>
   <script src="vendor/pmg-code-search.js?v=20261215a"></script>
-  <script type="module" src="js/app.js?v=20261216c"></script>
+  <script src="vendor/pmg-xlsx.js?v=20261216a"></script>
+  <script src="vendor/pmg-docx.js?v=20261216a"></script>
+  <script type="module" src="js/app.js?v=20261216d"></script>
 </body>
 </html>

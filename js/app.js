@@ -18,7 +18,7 @@ import { IS_DEMO } from './backend.js?v=20261215a';
 import { answerCard } from './card.js?v=20261215a';
 import { ASK_ENABLED } from './config.js?v=20261215a';
 import { loadSiteData } from './data.js?v=20261215a';
-import { initOfficial, loadOfficial, openOfficial, renderOfficial } from './official.js?v=20261216c';
+import { initOfficial, loadOfficial, openOfficial, renderOfficial } from './official.js?v=20261216d';
 import { createRanker, findAnswers, stemsOf } from './search.js?v=20261215a';
 import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261215a';
 
