@@ -146,6 +146,7 @@ function render() {
       <section class="official-group ${state.foldedGroups.has(group.code) ? 'is-group-folded' : ''}" id="og-${code}" data-group-section="${code}">
         <h3><button type="button" class="official-group-fold" data-fold-group="${code}"
                     aria-expanded="${!state.foldedGroups.has(group.code)}">${escapeHtml(group.title)}</button> <small>${issues.length}</small>
+          <button type="button" class="official-dl" data-dl-group="${code}" title="Завантажити цю тему документом Word">⬇ .docx</button>
           <button type="button" class="link-button official-to-toc" data-to-toc>↑ Зміст</button></h3>
         ${group.summary && !words.length && !state.foldedGroups.has(group.code) ? `<p class="official-summary">${escapeHtml(group.summary)}</p>` : ''}
         <div class="official-group-body" ${state.foldedGroups.has(group.code) ? 'hidden' : ''}>
@@ -299,6 +300,14 @@ function exportBlocks(list) {
   return blocks;
 }
 
+function downloadDocx(list, codes) {
+  if (!list.length || !window.PMG_DOCX) return '';
+  return window.PMG_DOCX.download({
+    filename: 'vidpovidi_NSZU_2027_' + (codes.length === data.groups.length ? 'usi' : codes.join('-')),
+    blocks: exportBlocks(list),
+  });
+}
+
 function initExport() {
   const box = element('official-export');
   box.addEventListener('change', (event) => {
@@ -317,15 +326,21 @@ function initExport() {
     }
   });
   element('official-exp-go').addEventListener('click', () => {
-    const list = exportIssues();
-    if (!list.length || !window.PMG_DOCX) return;
     const codes = data.groups.filter((group) => exportState.groups.has(group.code)).map((group) => group.code);
-    const name = window.PMG_DOCX.download({
-      filename: 'vidpovidi_NSZU_2027_' + (codes.length === data.groups.length ? 'usi' : codes.join('-')),
-      blocks: exportBlocks(list),
-    });
+    const name = downloadDocx(exportIssues(), codes);
+    if (!name) return;
     element('official-exp-info').textContent = `Збережено: ${name}`;
     setTimeout(updateExportInfo, 4000);
+  });
+  // Кнопка «⬇ .docx» у темі: одна тема, параметри панелі (відповіді, підстави, пошук)
+  element('official-list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-dl-group]');
+    if (!button) return;
+    const keep = exportState.groups;
+    exportState.groups = new Set([button.dataset.dlGroup]);
+    const name = downloadDocx(exportIssues(), [button.dataset.dlGroup]);
+    exportState.groups = keep;
+    if (name) { button.textContent = '✓ Збережено'; setTimeout(() => { button.textContent = '⬇ .docx'; }, 2500); }
   });
   renderExport();
 }
