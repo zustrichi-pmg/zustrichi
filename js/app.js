@@ -4,6 +4,8 @@
  * Як це працює:
  *   - усе, що вибрала людина, лежить в одному об'єкті state;
  *   - кожна дія змінює state і викликає render…() - сторінка перемальовується з нього;
+ *   - пошук один, у шапці: шукає у відкритій вкладці «Відповіді» або «Офіційні відповіді»,
+ *     з інших вкладок відкриває «Відповіді»; запит спільний для обох вкладок;
  *   - розмітка сторінки - в index.html, тут лише заповнення блоків за їхніми id.
  *
  * Посилання на відповідь: …/#i-4-23 (зустріч 4, питання 23); на пошук: …/#q=підрядники;
@@ -18,7 +20,7 @@ import { IS_DEMO } from './backend.js?v=20261215a';
 import { answerCard } from './card.js?v=20261215a';
 import { ASK_ENABLED } from './config.js?v=20261215a';
 import { loadSiteData } from './data.js?v=20261215a';
-import { initOfficial, loadOfficial, openOfficial, renderOfficial } from './official.js?v=20261216e';
+import { initOfficial, loadOfficial, openOfficial, renderOfficial } from './official.js?v=20261225a';
 import { createRanker, findAnswers, stemsOf } from './search.js?v=20261215a';
 import { comparePackages, escapeHtml, formatDate, packageLabel } from './util.js?v=20261215a';
 
@@ -28,6 +30,9 @@ const PACKAGES_SHOWN = 16;
 const SEARCH_DELAY_MS = 150;   // пауза після останньої літери, перш ніж шукати
 
 const element = (id) => document.getElementById(id);
+
+const ANSWERS_PLACEHOLDER = element('search-text').placeholder;
+const OFFICIAL_PLACEHOLDER = 'Пошук в офіційних відповідях';
 
 const state = {
   tab: 'answers',        // 'answers' | 'official' | 'meetings' | 'ask'
@@ -344,8 +349,11 @@ function showTab(tab) {
     button.classList.toggle('is-active', isActive);
     button.setAttribute('aria-selected', String(isActive));
   });
+  const inOfficial = tab === 'official';
+  element('search-package').hidden = inOfficial;   // офіційні відповіді за пакетами не поділено
+  element('search-text').placeholder = inOfficial ? OFFICIAL_PLACEHOLDER : ANSWERS_PLACEHOLDER;
   if (tab === 'answers') renderAnswers();
-  else if (tab === 'official') renderOfficial();
+  else if (inOfficial) renderOfficial(state.query);
   else if (tab === 'meetings') renderMeeting();
 }
 
@@ -420,7 +428,7 @@ function bindEvents() {
   const search = () => {
     state.query = element('search-text').value;
     state.limit = PAGE_SIZE;
-    showTab('answers');
+    showTab(state.tab === 'official' ? 'official' : 'answers');
   };
   element('search-text').addEventListener('input', () => {
     clearTimeout(searchTimer);
@@ -444,6 +452,10 @@ function bindEvents() {
     });
   });
 
+  element('official-found-reset').addEventListener('click', () => {
+    element('search-text').value = '';
+    search();
+  });
   element('report-go').addEventListener('click', downloadReport);
   element('report-bar').addEventListener('change', updateReportBar);
   element('reset-filters').addEventListener('click', () => {
@@ -465,6 +477,7 @@ function applyAddress() {
   if (hash.startsWith('i-')) {
     openAnswer(hash.slice(2));
   } else if (hash.startsWith('o-') && hasOfficial) {
+    resetFilters();
     showTab('official');
     openOfficial(hash.slice(2));
   } else if (hash === 'official' && hasOfficial) {
@@ -477,7 +490,7 @@ function applyAddress() {
   } else if (hash.startsWith('q=')) {
     state.query = hash.slice(2);
     element('search-text').value = state.query;
-    renderAnswers();
+    showTab('answers');
   }
 }
 

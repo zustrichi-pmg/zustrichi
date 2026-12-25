@@ -10,13 +10,15 @@
  *
  * Посилання на типове питання: …/#o-P9-3, на тему: …/#og-P9.
  *
+ * Пошук - спільне поле в шапці сайту: app.js передає запит у renderOfficial(query).
+ *
  * Навігація: зліва зміст (теми згортаються, у темі - короткі назви питань), він липкий і позначає,
  * що зараз на екрані. До 980 px зміст згорнуто в кнопку над списком.
  * Згортання: клік на питання ховає/показує відповідь, клік на назву теми - усю тему;
  * перемикач «Лише питання / З відповідями / Згорнути все» - усе разом. Перехід зі змісту розгортає потрібне.
  * «Документ за напрямами» - вибрані теми одним .docx (vendor/pmg-docx.js на ZIP з vendor/pmg-xlsx.js).
  */
-import { normalize } from './search.js?v=20261215a';
+import { findAnswers, normalize } from './search.js?v=20261215a';
 import { escapeHtml, formatDate } from './util.js?v=20261215a';
 
 const element = (id) => document.getElementById(id);
@@ -28,7 +30,8 @@ const STATUS = {
 };
 
 // open - розгорнуті теми змісту; folded - згорнуті картки (видно лише питання); foldedGroups - згорнуті теми списку
-const state = { query: '', open: new Set(), folded: new Set(), foldedGroups: new Set() };
+// found - знайдені питання (Set) або null, коли запиту немає
+const state = { query: '', found: null, note: '', open: new Set(), folded: new Set(), foldedGroups: new Set() };
 let data = null;
 let site = null;
 
@@ -38,9 +41,11 @@ export async function loadOfficial() {
     const response = await fetch('data/official.json', { cache: 'no-cache' });
     if (!response.ok) return null;
     const file = await response.json();
+    let order = 0;
     for (const group of file.groups) {
       for (const issue of group.issues) {
         issue.group = group.code;
+        issue.order = order++;
         issue.searchText = normalize([issue.q, issue.answer, issue.basis || '', group.title].join(' '));
       }
     }
@@ -131,11 +136,46 @@ function renderToc(groups, matches, words) {
     </div>`;
 }
 
+/**
+ * Знаходить питання за запитом: і за частиною слова («гастро»), і за словами в іншому відмінку чи порядку.
+ * Схожі варіанти (з приміткою модуля пошуку) - лише коли буквального збігу немає.
+ */
+function setQuery(query) {
+  state.query = query.trim();
+  state.note = '';
+  const words = wordsOf(state.query);
+  if (!words.length) {
+    state.found = null;
+    return;
+  }
+  // Пошук щойно почався: згортаємо панель Word, щоб знайдене було одразу під полем
+  if (!state.found) element('official-export').open = false;
+  const issues = data.groups.flatMap((group) => group.issues);
+  const literal = issues.filter((issue) => words.every((word) => issue.searchText.includes(word)));
+  const { found, note } = findAnswers(issues, state.query, { similar: () => [] }, '');
+  if (literal.length && note) {
+    state.found = new Set(literal);
+  } else {
+    state.found = new Set([...literal, ...found]);
+    state.note = note;
+  }
+}
+
+const wordsOf = (query) => normalize(query).split(/\s+/).filter((word) => word.length > 1);
+const matches = (issue) => !state.found || state.found.has(issue);
+
+function renderFound() {
+  element('official-found').hidden = !state.found;
+  if (!state.found) return;
+  element('official-found-count').textContent = `За запитом «${state.query}» знайдено питань: ${state.found.size}`;
+  element('official-found-note').textContent = state.note;
+}
+
 function render() {
   const groups = data.groups;
-  const words = normalize(state.query).split(/\s+/).filter((word) => word.length > 1);
-  const matches = (issue) => words.every((word) => issue.searchText.includes(word));
+  const words = state.found ? wordsOf(state.query) : [];
 
+  renderFound();
   renderToc(groups, matches, words);
 
   const blocks = groups.map((group) => {
@@ -250,11 +290,10 @@ function foldAll(mode) {
 const exportState = { groups: new Set() };
 
 function exportIssues() {
-  const words = normalize(state.query).split(/\s+/).filter((word) => word.length > 1);
   const onlyNow = element('official-exp-filter').checked;
   return data.groups.filter((group) => exportState.groups.has(group.code))
     .flatMap((group) => group.issues)
-    .filter((issue) => !onlyNow || words.every((word) => issue.searchText.includes(word)));
+    .filter((issue) => !onlyNow || matches(issue));
 }
 
 function renderExport() {
@@ -414,8 +453,7 @@ async function copyWithFeedback(button, text) {
 /** Відкриває типове питання за id (з адреси #o-…): скидає фільтри й прокручує до нього. */
 export function openOfficial(id) {
   if (!data || !findIssue(id)) return false;
-  state.query = '';
-  element('official-search').value = '';
+  setQuery('');
   const group = data.groups.find((item) => item.issues.some((issue) => issue.id === id));
   state.open.add(group.code);
   state.folded.delete(id);
@@ -425,8 +463,12 @@ export function openOfficial(id) {
   return true;
 }
 
-export function renderOfficial() {
-  if (data) render();
+/** Показує вкладку; query - запит зі спільного поля пошуку. */
+export function renderOfficial(query) {
+  if (!data) return;
+  setQuery(query);
+  render();
+  updateExportInfo();
 }
 
 /**
@@ -450,11 +492,6 @@ export function initOfficial(officialData, siteData) {
   element('official-fold-all').addEventListener('click', (event) => {
     const button = event.target.closest('[data-fold-all]');
     if (button) foldAll(button.dataset.foldAll);
-  });
-  let timer = null;
-  element('official-search').addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { state.query = element('official-search').value; render(); updateExportInfo(); }, 150);
   });
   element('official-list').addEventListener('click', (event) => {
     const copy = event.target.closest('[data-official-copy]');
